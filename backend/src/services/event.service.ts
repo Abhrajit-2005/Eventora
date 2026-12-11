@@ -10,6 +10,8 @@ import type {
 } from '../interfaces/event.repository.js';
 
 import { AppError } from '../errors/app.error.js';
+import { DuplicateEventCodeError } from
+    '../errors/duplicate-event-code.error.js';
 
 export type CreateEventRequest = Omit<
     CreateEventInput,
@@ -27,15 +29,9 @@ export class EventService {
             'Event code'
         );
 
-        this.validateRequiredField(
-            input.name,
-            'Event name'
-        );
+        this.validateRequiredField(input.name, 'Name');
 
-        this.validateRequiredField(
-            input.venue,
-            'Venue'
-        );
+        this.validateRequiredField(input.venue, 'Venue');
 
         this.validateRequiredField(
             input.category,
@@ -57,7 +53,9 @@ export class EventService {
         );
 
         const existingEvent =
-            this.eventRepository.findByCode(input.eventCode);
+            this.eventRepository.findByCode(
+                input.eventCode
+            );
 
         if (existingEvent) {
             throw new AppError(
@@ -67,16 +65,18 @@ export class EventService {
             );
         }
 
-        return this.eventRepository.create({
-            eventCode: input.eventCode,
-            name: input.name,
-            venue: input.venue,
-            category: input.category,
-            eventDateTime,
-            ticketPricePaise: input.ticketPricePaise,
-            seatsAvailable: input.seatsAvailable,
-            createdAt: new Date().toISOString()
-        });
+        return this.executeWithConflictHandling(() =>
+            this.eventRepository.create({
+                eventCode: input.eventCode,
+                name: input.name,
+                venue: input.venue,
+                category: input.category,
+                eventDateTime,
+                ticketPricePaise: input.ticketPricePaise,
+                seatsAvailable: input.seatsAvailable,
+                createdAt: new Date().toISOString()
+            })
+        );
     }
 
     findUpcoming(): Event[] {
@@ -278,7 +278,9 @@ export class EventService {
         }
 
         const updatedEvent =
-            this.eventRepository.update(id, changes);
+            this.executeWithConflictHandling(() =>
+                this.eventRepository.update(id, changes)
+            );
 
         if (!updatedEvent) {
             throw new AppError(
@@ -373,5 +375,23 @@ export class EventService {
         }
 
         return date.toISOString();
+    }
+
+    private executeWithConflictHandling<T>(
+        operation: () => T
+    ): T {
+        try {
+            return operation();
+        } catch (error) {
+            if (error instanceof DuplicateEventCodeError) {
+                throw new AppError(
+                    409,
+                    'DUPLICATE_EVENT_CODE',
+                    'An event with this code already exists'
+                );
+            }
+
+            throw error;
+        }
     }
 }

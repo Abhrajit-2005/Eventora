@@ -11,6 +11,9 @@ import type {
     EventRepository
 } from '../interfaces/event.repository.js';
 
+import { DuplicateEventCodeError } from
+    '../errors/duplicate-event-code.error.js';
+
 interface EventRow {
     id: number;
     event_code: string;
@@ -28,7 +31,8 @@ export class SqliteEventRepository implements EventRepository {
     constructor(private readonly database: DatabaseSync) { }
 
     create(input: CreateEventInput): Event {
-        const row = this.database.prepare(`
+        return this.executeWrite(() => {
+            const row = this.database.prepare(`
             INSERT INTO events (
                 event_code,
                 name,
@@ -42,17 +46,18 @@ export class SqliteEventRepository implements EventRepository {
             VALUES (?, ?, ?, ?, ?, ?, ?, ?)
             RETURNING *
         `).get(
-            input.eventCode,
-            input.name,
-            input.venue,
-            input.category,
-            input.eventDateTime,
-            input.ticketPricePaise,
-            input.seatsAvailable,
-            input.createdAt
-        ) as unknown as EventRow;
+                input.eventCode,
+                input.name,
+                input.venue,
+                input.category,
+                input.eventDateTime,
+                input.ticketPricePaise,
+                input.seatsAvailable,
+                input.createdAt
+            ) as unknown as EventRow;
 
-        return this.toDomain(row);
+            return this.toDomain(row);
+        });
     }
 
     findById(id: number): Event | null {
@@ -150,50 +155,51 @@ export class SqliteEventRepository implements EventRepository {
         id: number,
         input: UpdateEventInput
     ): Event | null {
-        const fields: string[] = [];
-        const params: (string | number)[] = [];
+        return this.executeWrite(() => {
+            const fields: string[] = [];
+            const params: (string | number)[] = [];
 
-        if (input.eventCode !== undefined) {
-            fields.push('event_code = ?');
-            params.push(input.eventCode);
-        }
+            if (input.eventCode !== undefined) {
+                fields.push('event_code = ?');
+                params.push(input.eventCode);
+            }
 
-        if (input.name !== undefined) {
-            fields.push('name = ?');
-            params.push(input.name);
-        }
+            if (input.name !== undefined) {
+                fields.push('name = ?');
+                params.push(input.name);
+            }
 
-        if (input.venue !== undefined) {
-            fields.push('venue = ?');
-            params.push(input.venue);
-        }
+            if (input.venue !== undefined) {
+                fields.push('venue = ?');
+                params.push(input.venue);
+            }
 
-        if (input.category !== undefined) {
-            fields.push('category = ?');
-            params.push(input.category);
-        }
+            if (input.category !== undefined) {
+                fields.push('category = ?');
+                params.push(input.category);
+            }
 
-        if (input.eventDateTime !== undefined) {
-            fields.push('event_date_time = ?');
-            params.push(input.eventDateTime);
-        }
+            if (input.eventDateTime !== undefined) {
+                fields.push('event_date_time = ?');
+                params.push(input.eventDateTime);
+            }
 
-        if (input.ticketPricePaise !== undefined) {
-            fields.push('ticket_price_paise = ?');
-            params.push(input.ticketPricePaise);
-        }
+            if (input.ticketPricePaise !== undefined) {
+                fields.push('ticket_price_paise = ?');
+                params.push(input.ticketPricePaise);
+            }
 
-        if (fields.length === 0) {
-            const event = this.findById(id);
+            if (fields.length === 0) {
+                const event = this.findById(id);
 
-            return event && event.deletedAt === null
-                ? event
-                : null;
-        }
+                return event && event.deletedAt === null
+                    ? event
+                    : null;
+            }
 
-        params.push(id);
+            params.push(id);
 
-        const row = this.database.prepare(`
+            const row = this.database.prepare(`
         UPDATE events
         SET ${fields.join(', ')}
         WHERE id = ?
@@ -201,7 +207,8 @@ export class SqliteEventRepository implements EventRepository {
         RETURNING *
     `).get(...params) as EventRow | undefined;
 
-        return row ? this.toDomain(row) : null;
+            return row ? this.toDomain(row) : null;
+        });
     }
 
     softDelete(
@@ -258,6 +265,40 @@ export class SqliteEventRepository implements EventRepository {
     `).run(seats, id, seats);
 
         return result.changes === 1;
+    }
+
+    private isDuplicateEventCodeError(
+        error: unknown
+    ): boolean {
+        if (typeof error !== 'object' || error === null) {
+            return false;
+        }
+
+        return (
+            'code' in error &&
+            error.code === 'ERR_SQLITE_ERROR' &&
+
+            'errcode' in error &&
+            error.errcode === 2067 &&
+
+            'message' in error &&
+            error.message ===
+            'UNIQUE constraint failed: events.event_code'
+        );
+    }
+
+    private executeWrite<T>(
+        operation: () => T
+    ): T {
+        try {
+            return operation();
+        } catch (error) {
+            if (this.isDuplicateEventCodeError(error)) {
+                throw new DuplicateEventCodeError();
+            }
+
+            throw error;
+        }
     }
 
     private toDomain(row: EventRow): Event {
