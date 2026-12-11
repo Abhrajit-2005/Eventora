@@ -147,17 +147,75 @@ export class SqliteEventRepository implements EventRepository {
     }
 
     update(
-        _id: number,
-        _input: UpdateEventInput
+        id: number,
+        input: UpdateEventInput
     ): Event | null {
-        throw new Error('Method not implemented');
+        const fields: string[] = [];
+        const params: (string | number)[] = [];
+
+        if (input.eventCode !== undefined) {
+            fields.push('event_code = ?');
+            params.push(input.eventCode);
+        }
+
+        if (input.name !== undefined) {
+            fields.push('name = ?');
+            params.push(input.name);
+        }
+
+        if (input.venue !== undefined) {
+            fields.push('venue = ?');
+            params.push(input.venue);
+        }
+
+        if (input.category !== undefined) {
+            fields.push('category = ?');
+            params.push(input.category);
+        }
+
+        if (input.eventDateTime !== undefined) {
+            fields.push('event_date_time = ?');
+            params.push(input.eventDateTime);
+        }
+
+        if (input.ticketPricePaise !== undefined) {
+            fields.push('ticket_price_paise = ?');
+            params.push(input.ticketPricePaise);
+        }
+
+        if (fields.length === 0) {
+            const event = this.findById(id);
+
+            return event && event.deletedAt === null
+                ? event
+                : null;
+        }
+
+        params.push(id);
+
+        const row = this.database.prepare(`
+        UPDATE events
+        SET ${fields.join(', ')}
+        WHERE id = ?
+            AND deleted_at IS NULL
+        RETURNING *
+    `).get(...params) as EventRow | undefined;
+
+        return row ? this.toDomain(row) : null;
     }
 
     softDelete(
-        _id: number,
-        _deletedAt: string
+        id: number,
+        deletedAt: string
     ): boolean {
-        throw new Error('Method not implemented');
+        const result = this.database.prepare(`
+        UPDATE events
+        SET deleted_at = ?
+        WHERE id = ?
+            AND deleted_at IS NULL
+    `).run(deletedAt, id);
+
+        return result.changes === 1;
     }
 
     increaseAvailableSeats(
