@@ -137,4 +137,110 @@ describe("SqliteEventRepository", () => {
             expect(found).toBeNull();
         });
     });
+
+    describe("findUpcoming", () => {
+        const now = "2030-06-01T10:00:00.000Z";
+
+        it("should return upcoming events", () => {
+            const event = repository.create({
+                ...eventInput,
+                eventDateTime: "2030-06-15T18:00:00.000Z"
+            });
+
+            expect(repository.findUpcoming(now)).toEqual([event]);
+        });
+
+        it("should exclude past events", () => {
+            repository.create({
+                ...eventInput,
+                eventCode: "PAST001",
+                eventDateTime: "2030-05-31T18:00:00.000Z"
+            });
+
+            const upcoming = repository.create({
+                ...eventInput,
+                eventCode: "FUTURE001",
+                eventDateTime: "2030-06-15T18:00:00.000Z"
+            });
+
+            expect(repository.findUpcoming(now)).toEqual([upcoming]);
+        });
+
+        it("should exclude soft-deleted events", () => {
+            const deleted = repository.create({
+                ...eventInput,
+                eventCode: "DELETED001"
+            });
+
+            database.prepare(`
+            UPDATE events
+            SET deleted_at = ?
+            WHERE id = ?
+        `).run(now, deleted.id);
+
+            const active = repository.create({
+                ...eventInput,
+                eventCode: "ACTIVE001"
+            });
+
+            expect(repository.findUpcoming(now)).toEqual([active]);
+        });
+
+        it("should include events occurring exactly at the given time", () => {
+            const event = repository.create({
+                ...eventInput,
+                eventDateTime: now
+            });
+
+            expect(repository.findUpcoming(now)).toEqual([event]);
+        });
+
+        it("should return events in chronological order", () => {
+            const third = repository.create({
+                ...eventInput,
+                eventCode: "EVT003",
+                eventDateTime: "2030-06-30T18:00:00.000Z"
+            });
+
+            const first = repository.create({
+                ...eventInput,
+                eventCode: "EVT001",
+                eventDateTime: "2030-06-10T18:00:00.000Z"
+            });
+
+            const second = repository.create({
+                ...eventInput,
+                eventCode: "EVT002",
+                eventDateTime: "2030-06-20T18:00:00.000Z"
+            });
+
+            expect(repository.findUpcoming(now)).toEqual([
+                first,
+                second,
+                third
+            ]);
+        });
+
+        it("should return an empty array when no events exist", () => {
+            expect(repository.findUpcoming(now)).toEqual([]);
+        });
+
+        it("should return an empty array when all events are in the past", () => {
+            repository.create({
+                ...eventInput,
+                eventDateTime: "2030-05-01T18:00:00.000Z"
+            });
+
+            expect(repository.findUpcoming(now)).toEqual([]);
+        });
+
+        it("should include sold-out upcoming events", () => {
+            const event = repository.create({
+                ...eventInput,
+                seatsAvailable: 0
+            });
+
+            expect(repository.findUpcoming(now)).toEqual([event]);
+        });
+    });
 });
