@@ -44,3 +44,19 @@ export function validateBody(
         next();
     };
 }
+
+export function validateQuery(
+    _schema: ZodType
+): RequestHandler {
+    return (_req, _res, next) => {
+        next(new Error('Method not implemented'));
+    };
+}
+
+export function validateParams(
+    _schema: ZodType
+): RequestHandler {
+    return (_req, _res, next) => {
+        next(new Error('Method not implemented'));
+    };
+}
