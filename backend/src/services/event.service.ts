@@ -196,14 +196,116 @@ export class EventService {
     }
 
     update(
-        _id: number,
-        _input: UpdateEventInput
+        id: number,
+        input: UpdateEventInput
     ): Event {
-        throw new Error('Method not implemented');
+        const event = this.findById(id);
+
+        const changes: UpdateEventInput = {};
+
+        if (input.eventCode !== undefined) {
+            this.validateRequiredField(
+                input.eventCode,
+                'Event code'
+            );
+
+            changes.eventCode = input.eventCode;
+        }
+
+        if (input.name !== undefined) {
+            this.validateRequiredField(
+                input.name,
+                'Event name'
+            );
+
+            changes.name = input.name;
+        }
+
+        if (input.venue !== undefined) {
+            this.validateRequiredField(
+                input.venue,
+                'Venue'
+            );
+
+            changes.venue = input.venue;
+        }
+
+        if (input.category !== undefined) {
+            this.validateRequiredField(
+                input.category,
+                'Category'
+            );
+
+            changes.category = input.category;
+        }
+
+        if (input.eventDateTime !== undefined) {
+            changes.eventDateTime = this.normalizeDate(
+                input.eventDateTime
+            );
+        }
+
+        if (input.ticketPricePaise !== undefined) {
+            this.validateNonNegativeInteger(
+                input.ticketPricePaise,
+                'Ticket price'
+            );
+
+            changes.ticketPricePaise =
+                input.ticketPricePaise;
+        }
+
+        if (Object.keys(changes).length === 0) {
+            return event;
+        }
+
+        if (
+            changes.eventCode !== undefined &&
+            changes.eventCode !== event.eventCode
+        ) {
+            const existingEvent =
+                this.eventRepository.findByCode(
+                    changes.eventCode
+                );
+
+            if (existingEvent && existingEvent.id !== id) {
+                throw new AppError(
+                    409,
+                    'DUPLICATE_EVENT_CODE',
+                    'An event with this code already exists'
+                );
+            }
+        }
+
+        const updatedEvent =
+            this.eventRepository.update(id, changes);
+
+        if (!updatedEvent) {
+            throw new AppError(
+                404,
+                'EVENT_NOT_FOUND',
+                'Event not found'
+            );
+        }
+
+        return updatedEvent;
     }
 
-    delete(_id: number): void {
-        throw new Error('Method not implemented');
+    delete(id: number): void {
+        this.findById(id);
+
+        const deleted = this.eventRepository.softDelete(
+            id,
+            new Date().toISOString()
+        );
+
+        if (!deleted) {
+            throw new AppError(
+                404,
+                'EVENT_NOT_FOUND',
+                'Event not found'
+            );
+        }
     }
 
     private validateEventId(id: number): void {
