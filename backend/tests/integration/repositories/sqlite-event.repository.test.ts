@@ -496,4 +496,302 @@ describe("SqliteEventRepository", () => {
             expect(repository.findUpcoming(now)).toHaveLength(3);
         });
     });
+
+    describe("update", () => {
+        it("should update all permitted event fields", () => {
+            const event = repository.create(eventInput);
+
+            const changes = {
+                eventCode: "UPDATED001",
+                name: "Updated Music Festival",
+                venue: "Mumbai",
+                category: "Entertainment",
+                eventDateTime: "2030-07-15T18:00:00.000Z",
+                ticketPricePaise: 200000
+            };
+
+            const updated = repository.update(event.id, changes);
+
+            expect(updated).toEqual({
+                ...event,
+                ...changes
+            });
+
+            expect(repository.findById(event.id)).toEqual({
+                ...event,
+                ...changes
+            });
+        });
+
+        it("should support partial event updates", () => {
+            const event = repository.create(eventInput);
+
+            const updated = repository.update(event.id, {
+                name: "New Event Name"
+            });
+
+            expect(updated).toEqual({
+                ...event,
+                name: "New Event Name"
+            });
+        });
+
+        it("should return the unchanged event for empty input", () => {
+            const event = repository.create(eventInput);
+
+            expect(
+                repository.update(event.id, {})
+            ).toEqual(event);
+        });
+
+        it("should return null for a nonexistent event", () => {
+            expect(
+                repository.update(99999, {
+                    name: "Updated Event"
+                })
+            ).toBeNull();
+        });
+
+        it("should not update a soft-deleted event", () => {
+            const event = repository.create(eventInput);
+            const deletedAt = "2030-06-01T10:00:00.000Z";
+
+            database.prepare(`
+            UPDATE events
+            SET deleted_at = ?
+            WHERE id = ?
+        `).run(deletedAt, event.id);
+
+            expect(
+                repository.update(event.id, {
+                    name: "Modified Deleted Event"
+                })
+            ).toBeNull();
+
+            expect(repository.findById(event.id)).toEqual({
+                ...event,
+                deletedAt
+            });
+        });
+
+        it("should reject duplicate event codes during updates", () => {
+            repository.create(eventInput);
+
+            const second = repository.create({
+                ...eventInput,
+                eventCode: "EVT002"
+            });
+
+            expect(() => {
+                repository.update(second.id, {
+                    eventCode: eventInput.eventCode
+                });
+            }).toThrow();
+
+            expect(
+                repository.findById(second.id)
+            ).toEqual(second);
+        });
+
+        it("should allow updating an event code to its existing value", () => {
+            const event = repository.create(eventInput);
+
+            expect(
+                repository.update(event.id, {
+                    eventCode: event.eventCode
+                })
+            ).toEqual(event);
+        });
+
+        it("should support updating the ticket price to zero", () => {
+            const event = repository.create(eventInput);
+
+            const updated = repository.update(event.id, {
+                ticketPricePaise: 0
+            });
+
+            expect(updated?.ticketPricePaise).toBe(0);
+        });
+
+        it("should preserve immutable fields during updates", () => {
+            const event = repository.create(eventInput);
+
+            const changes = {
+                name: "Updated Event",
+                id: 99999,
+                seatsAvailable: 999,
+                createdAt: "2040-01-01T00:00:00.000Z",
+                deletedAt: "2030-06-01T10:00:00.000Z"
+            };
+
+            const updated = repository.update(event.id, changes);
+
+            expect(updated).toEqual({
+                ...event,
+                name: "Updated Event"
+            });
+
+            expect(repository.findById(event.id)).toEqual({
+                ...event,
+                name: "Updated Event"
+            });
+        });
+
+        it("should persist the updated event code", () => {
+            const event = repository.create(eventInput);
+
+            repository.update(event.id, {
+                eventCode: "NEW001"
+            });
+
+            expect(
+                repository.findByCode(eventInput.eventCode)
+            ).toBeNull();
+
+            expect(
+                repository.findByCode("NEW001")
+            ).toEqual({
+                ...event,
+                eventCode: "NEW001"
+            });
+        });
+
+        it("should persist updated fields directly in the database", () => {
+            const event = repository.create(eventInput);
+
+            repository.update(event.id, {
+                name: "Updated Festival",
+                ticketPricePaise: 50000
+            });
+
+            const row = database.prepare(`
+            SELECT name, ticket_price_paise
+            FROM events
+            WHERE id = ?
+        `).get(event.id);
+
+            expect(row).toMatchObject({
+                name: "Updated Festival",
+                ticket_price_paise: 50000
+            });
+        });
+    });
+
+    describe("softDelete", () => {
+        const deletedAt = "2030-06-01T10:00:00.000Z";
+
+        it("should successfully soft-delete an existing event", () => {
+            const event = repository.create(eventInput);
+
+            expect(
+                repository.softDelete(event.id, deletedAt)
+            ).toBe(true);
+        });
+
+        it("should persist the deletion timestamp", () => {
+            const event = repository.create(eventInput);
+
+            repository.softDelete(event.id, deletedAt);
+
+            const row = database.prepare(`
+            SELECT deleted_at
+            FROM events
+            WHERE id = ?
+        `).get(event.id);
+
+            expect(row).toMatchObject({
+                deleted_at: deletedAt
+            });
+        });
+
+        it("should preserve the original event record", () => {
+            const event = repository.create(eventInput);
+
+            repository.softDelete(event.id, deletedAt);
+
+            expect(repository.findById(event.id)).toEqual({
+                ...event,
+                deletedAt
+            });
+        });
+
+        it("should allow internal lookup of deleted events by code", () => {
+            const event = repository.create(eventInput);
+
+            repository.softDelete(event.id, deletedAt);
+
+            expect(
+                repository.findByCode(event.eventCode)
+            ).toEqual({
+                ...event,
+                deletedAt
+            });
+        });
+
+        it("should return false when deleting a nonexistent event", () => {
+            expect(
+                repository.softDelete(99999, deletedAt)
+            ).toBe(false);
+        });
+
+        it("should return false when deleting an already deleted event", () => {
+            const event = repository.create(eventInput);
+
+            repository.softDelete(event.id, deletedAt);
+
+            expect(
+                repository.softDelete(
+                    event.id,
+                    "2030-06-02T10:00:00.000Z"
+                )
+            ).toBe(false);
+        });
+
+        it("should preserve the original deletion timestamp", () => {
+            const event = repository.create(eventInput);
+
+            repository.softDelete(event.id, deletedAt);
+
+            repository.softDelete(
+                event.id,
+                "2030-06-02T10:00:00.000Z"
+            );
+
+            expect(
+                repository.findById(event.id)?.deletedAt
+            ).toBe(deletedAt);
+        });
+
+        it("should exclude deleted events from upcoming events", () => {
+            const event = repository.create(eventInput);
+
+            repository.softDelete(event.id, deletedAt);
+
+            expect(
+                repository.findUpcoming(deletedAt)
+            ).toEqual([]);
+        });
+
+        it("should exclude deleted events from search results", () => {
+            const event = repository.create(eventInput);
+
+            repository.softDelete(event.id, deletedAt);
+
+            expect(
+                repository.search({
+                    category: event.category
+                }, deletedAt)
+            ).toEqual([]);
+        });
+
+        it("should retain unique event code constraints after deletion", () => {
+            const event = repository.create(eventInput);
+
+            repository.softDelete(event.id, deletedAt);
+
+            expect(() => {
+                repository.create(eventInput);
+            }).toThrow();
+        });
+    });
 });
