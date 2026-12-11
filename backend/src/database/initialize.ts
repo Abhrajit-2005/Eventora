@@ -1,5 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 
+import { withTransaction } from './transaction.js';
+
 import { createUsersTableSql } from './migrations/001-create-users.js';
 import { createEventsTableSql } from './migrations/002-create-events.js';
 import { createBookingsTableSql } from './migrations/003-create-bookings.js';
@@ -24,9 +26,7 @@ const latestSchemaVersion = migrations.length;
 export function initializeDatabase(
     database: DatabaseSync
 ): void {
-    database.exec('BEGIN IMMEDIATE');
-
-    try {
+    withTransaction(database, () => {
         const result = database
             .prepare('PRAGMA user_version')
             .get();
@@ -53,11 +53,5 @@ export function initializeDatabase(
                 );
             }
         }
-
-        database.exec('COMMIT');
-    } catch (error) {
-        database.exec('ROLLBACK');
-
-        throw error;
-    }
+    });
 }
