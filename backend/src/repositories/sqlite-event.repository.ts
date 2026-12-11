@@ -219,17 +219,45 @@ export class SqliteEventRepository implements EventRepository {
     }
 
     increaseAvailableSeats(
-        _id: number,
-        _seats: number
+        id: number,
+        seats: number
     ): boolean {
-        throw new Error('Method not implemented');
+        if (!Number.isSafeInteger(seats) || seats <= 0) {
+            return false;
+        }
+
+        const result = this.database.prepare(`
+        UPDATE events
+        SET seats_available = seats_available + ?
+        WHERE id = ?
+            AND deleted_at IS NULL
+            AND seats_available <= ?
+    `).run(
+            seats,
+            id,
+            Number.MAX_SAFE_INTEGER - seats
+        );
+
+        return result.changes === 1;
     }
 
     decreaseAvailableSeats(
-        _id: number,
-        _seats: number
+        id: number,
+        seats: number
     ): boolean {
-        throw new Error('Method not implemented');
+        if (!Number.isSafeInteger(seats) || seats <= 0) {
+            return false;
+        }
+
+        const result = this.database.prepare(`
+        UPDATE events
+        SET seats_available = seats_available - ?
+        WHERE id = ?
+            AND deleted_at IS NULL
+            AND seats_available >= ?
+    `).run(seats, id, seats);
+
+        return result.changes === 1;
     }
 
     private toDomain(row: EventRow): Event {
