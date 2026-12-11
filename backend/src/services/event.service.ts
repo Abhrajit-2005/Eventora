@@ -1,6 +1,7 @@
 import type {
     Event,
-    CreateEventInput
+    CreateEventInput,
+    EventSearchFilters
 } from '../models/event.model.js';
 
 import type {
@@ -75,6 +76,18 @@ export class EventService {
             seatsAvailable: input.seatsAvailable,
             createdAt: new Date().toISOString()
         });
+    }
+
+    findUpcoming(): Event[] {
+        throw new Error('Method not implemented');
+    }
+
+    findById(_id: number): Event {
+        throw new Error('Method not implemented');
+    }
+
+    search(_filters: EventSearchFilters): Event[] {
+        throw new Error('Method not implemented');
     }
 
     private validateRequiredField(
