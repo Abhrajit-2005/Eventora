@@ -1,7 +1,8 @@
 import type {
     Event,
     CreateEventInput,
-    EventSearchFilters
+    EventSearchFilters,
+    UpdateEventInput
 } from '../models/event.model.js';
 
 import type {
@@ -192,6 +193,17 @@ export class EventService {
             normalized,
             new Date().toISOString()
         );
+    }
+
+    update(
+        _id: number,
+        _input: UpdateEventInput
+    ): Event {
+        throw new Error('Method not implemented');
+    }
+
+    delete(_id: number): void {
+        throw new Error('Method not implemented');
     }
 
     private validateEventId(id: number): void {

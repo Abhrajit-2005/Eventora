@@ -19,7 +19,8 @@ import type { EventRepository } from
 import type {
     Event,
     CreateEventInput,
-    EventSearchFilters
+    EventSearchFilters,
+    UpdateEventInput
 } from '../../../src/models/event.model.js';
 
 type CreateEventRequest = Omit<
@@ -626,6 +627,406 @@ describe('EventService', () => {
             });
 
             expect(() => service.search({}))
+                .toThrow(error);
+        });
+    });
+
+    describe('update', () => {
+        beforeEach(() => {
+            repository.findById.mockReturnValue(createdEvent);
+
+            repository.update.mockImplementation(
+                (_id, changes) => ({
+                    ...createdEvent,
+                    ...changes
+                })
+            );
+        });
+
+        it('should update all permitted event fields', () => {
+            const changes: UpdateEventInput = {
+                eventCode: 'UPDATED001',
+                name: 'Updated Music Festival',
+                venue: 'Mumbai',
+                category: 'Entertainment',
+                eventDateTime: '2030-07-15T18:00:00.000Z',
+                ticketPricePaise: 200000
+            };
+
+            expect(service.update(1, changes)).toEqual({
+                ...createdEvent,
+                ...changes
+            });
+
+            expect(repository.update)
+                .toHaveBeenCalledExactlyOnceWith(1, changes);
+        });
+
+        it('should support partial event updates', () => {
+            const changes = {
+                name: 'Updated Event'
+            };
+
+            expect(service.update(1, changes)).toEqual({
+                ...createdEvent,
+                ...changes
+            });
+
+            expect(repository.update)
+                .toHaveBeenCalledExactlyOnceWith(1, changes);
+        });
+
+        it('should return the unchanged event for empty input', () => {
+            expect(service.update(1, {}))
+                .toEqual(createdEvent);
+
+            expect(repository.update)
+                .not.toHaveBeenCalled();
+        });
+
+        it('should reject updates to nonexistent events', () => {
+            repository.findById.mockReturnValue(null);
+
+            expectAppError(
+                () => service.update(99999, {
+                    name: 'Updated Event'
+                }),
+                'EVENT_NOT_FOUND'
+            );
+
+            expect(repository.update)
+                .not.toHaveBeenCalled();
+        });
+
+        it('should reject updates to soft-deleted events', () => {
+            repository.findById.mockReturnValue({
+                ...createdEvent,
+                deletedAt: now
+            });
+
+            expectAppError(
+                () => service.update(1, {
+                    name: 'Updated Event'
+                }),
+                'EVENT_NOT_FOUND'
+            );
+
+            expect(repository.update)
+                .not.toHaveBeenCalled();
+        });
+
+        it.each([
+            0,
+            -1,
+            1.5,
+            NaN,
+            Infinity,
+            Number.MAX_SAFE_INTEGER + 1
+        ])('should reject invalid event ID %s', (id) => {
+            expectAppError(
+                () => service.update(id, {
+                    name: 'Updated Event'
+                }),
+                'VALIDATION_ERROR'
+            );
+
+            expect(repository.findById)
+                .not.toHaveBeenCalled();
+
+            expect(repository.update)
+                .not.toHaveBeenCalled();
+        });
+
+        it('should reject duplicate event codes', () => {
+            repository.findByCode.mockReturnValue({
+                ...createdEvent,
+                id: 2,
+                eventCode: 'EVT002'
+            });
+
+            expectAppError(
+                () => service.update(1, {
+                    eventCode: 'EVT002'
+                }),
+                'DUPLICATE_EVENT_CODE'
+            );
+
+            expect(repository.update)
+                .not.toHaveBeenCalled();
+        });
+
+        it('should reject event codes belonging to deleted events', () => {
+            repository.findByCode.mockReturnValue({
+                ...createdEvent,
+                id: 2,
+                eventCode: 'EVT002',
+                deletedAt: now
+            });
+
+            expectAppError(
+                () => service.update(1, {
+                    eventCode: 'EVT002'
+                }),
+                'DUPLICATE_EVENT_CODE'
+            );
+
+            expect(repository.update)
+                .not.toHaveBeenCalled();
+        });
+
+        it('should allow retaining the original event code', () => {
+            repository.findByCode.mockReturnValue(
+                createdEvent
+            );
+
+            expect(
+                service.update(1, {
+                    eventCode: createdEvent.eventCode
+                })
+            ).toEqual(createdEvent);
+        });
+
+        it('should allow changing to an available event code', () => {
+            repository.findByCode.mockReturnValue(null);
+
+            expect(
+                service.update(1, {
+                    eventCode: 'NEW001'
+                })
+            ).toEqual({
+                ...createdEvent,
+                eventCode: 'NEW001'
+            });
+
+            expect(repository.findByCode)
+                .toHaveBeenCalledWith('NEW001');
+        });
+
+        it.each([
+            'eventCode',
+            'name',
+            'venue',
+            'category'
+        ] as const)(
+            'should reject blank updated %s',
+            (field) => {
+                expectAppError(
+                    () => service.update(1, {
+                        [field]: '   '
+                    }),
+                    'VALIDATION_ERROR'
+                );
+
+                expect(repository.update)
+                    .not.toHaveBeenCalled();
+            }
+        );
+
+        it.each([
+            -100,
+            10.5,
+            NaN,
+            Infinity,
+            Number.MAX_SAFE_INTEGER + 1
+        ])('should reject invalid updated price %s', (price) => {
+            expectAppError(
+                () => service.update(1, {
+                    ticketPricePaise: price
+                }),
+                'VALIDATION_ERROR'
+            );
+
+            expect(repository.update)
+                .not.toHaveBeenCalled();
+        });
+
+        it('should allow updating ticket price to zero', () => {
+            const event = service.update(1, {
+                ticketPricePaise: 0
+            });
+
+            expect(event.ticketPricePaise).toBe(0);
+
+            expect(repository.update)
+                .toHaveBeenCalledWith(1, {
+                    ticketPricePaise: 0
+                });
+        });
+
+        it.each([
+            '',
+            'invalid-date'
+        ])('should reject invalid updated date %s', (date) => {
+            expectAppError(
+                () => service.update(1, {
+                    eventDateTime: date
+                }),
+                'VALIDATION_ERROR'
+            );
+
+            expect(repository.update)
+                .not.toHaveBeenCalled();
+        });
+
+        it('should normalize updated timestamps to UTC', () => {
+            const event = service.update(1, {
+                eventDateTime: '2030-07-15T18:00:00+05:30'
+            });
+
+            expect(event.eventDateTime)
+                .toBe('2030-07-15T12:30:00.000Z');
+
+            expect(repository.update)
+                .toHaveBeenCalledWith(1, {
+                    eventDateTime: '2030-07-15T12:30:00.000Z'
+                });
+        });
+
+        it('should protect immutable event fields', () => {
+            const changes = {
+                name: 'Updated Event',
+                id: 99999,
+                seatsAvailable: 999,
+                createdAt: '2040-01-01T00:00:00.000Z',
+                deletedAt: now
+            };
+
+            expect(service.update(1, changes)).toEqual({
+                ...createdEvent,
+                name: 'Updated Event'
+            });
+
+            expect(repository.update)
+                .toHaveBeenCalledExactlyOnceWith(1, {
+                    name: 'Updated Event'
+                });
+        });
+
+        it('should not mutate the original update input', () => {
+            const changes: UpdateEventInput = {
+                name: 'Updated Event',
+                eventDateTime: '2030-07-15T18:00:00+05:30'
+            };
+
+            const original = { ...changes };
+
+            service.update(1, changes);
+
+            expect(changes).toEqual(original);
+        });
+
+        it('should handle an event disappearing before update', () => {
+            repository.update.mockReturnValue(null);
+
+            expectAppError(
+                () => service.update(1, {
+                    name: 'Updated Event'
+                }),
+                'EVENT_NOT_FOUND'
+            );
+        });
+
+        it('should propagate unexpected repository errors', () => {
+            const error = new Error('Database unavailable');
+
+            repository.update.mockImplementation(() => {
+                throw error;
+            });
+
+            expect(() => service.update(1, {
+                name: 'Updated Event'
+            })).toThrow(error);
+        });
+    });
+
+    describe('delete', () => {
+        beforeEach(() => {
+            repository.findById.mockReturnValue(createdEvent);
+            repository.softDelete.mockReturnValue(true);
+        });
+
+        it('should successfully delete an active event', () => {
+            expect(service.delete(1)).toBeUndefined();
+
+            expect(repository.softDelete)
+                .toHaveBeenCalledExactlyOnceWith(1, now);
+        });
+
+        it('should generate the deletion timestamp', () => {
+            const deletionTime = '2030-06-02T12:00:00.000Z';
+
+            vi.setSystemTime(new Date(deletionTime));
+
+            service.delete(1);
+
+            expect(repository.softDelete)
+                .toHaveBeenCalledWith(1, deletionTime);
+        });
+
+        it('should reject deletion of nonexistent events', () => {
+            repository.findById.mockReturnValue(null);
+
+            expectAppError(
+                () => service.delete(99999),
+                'EVENT_NOT_FOUND'
+            );
+
+            expect(repository.softDelete)
+                .not.toHaveBeenCalled();
+        });
+
+        it('should reject deletion of already deleted events', () => {
+            repository.findById.mockReturnValue({
+                ...createdEvent,
+                deletedAt: now
+            });
+
+            expectAppError(
+                () => service.delete(1),
+                'EVENT_NOT_FOUND'
+            );
+
+            expect(repository.softDelete)
+                .not.toHaveBeenCalled();
+        });
+
+        it.each([
+            0,
+            -1,
+            1.5,
+            NaN,
+            Infinity,
+            Number.MAX_SAFE_INTEGER + 1
+        ])('should reject invalid event ID %s', (id) => {
+            expectAppError(
+                () => service.delete(id),
+                'VALIDATION_ERROR'
+            );
+
+            expect(repository.findById)
+                .not.toHaveBeenCalled();
+
+            expect(repository.softDelete)
+                .not.toHaveBeenCalled();
+        });
+
+        it('should handle an event disappearing before deletion', () => {
+            repository.softDelete.mockReturnValue(false);
+
+            expectAppError(
+                () => service.delete(1),
+                'EVENT_NOT_FOUND'
+            );
+        });
+
+        it('should propagate unexpected repository errors', () => {
+            const error = new Error('Database unavailable');
+
+            repository.softDelete.mockImplementation(() => {
+                throw error;
+            });
+
+            expect(() => service.delete(1))
                 .toThrow(error);
         });
     });
