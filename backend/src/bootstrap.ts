@@ -1,12 +1,29 @@
-import { mkdirSync } from 'node:fs';
-import { dirname } from 'node:path';
 
-import type { Express } from 'express';
-import type { DatabaseSync } from 'node:sqlite';
+import { mkdirSync } from "node:fs";
+import { dirname } from "node:path";
 
-import { createApp } from './app.js';
-import { openDatabase } from './database/connection.js';
-import { initializeDatabase } from './database/initialize.js';
+import type { DatabaseSync } from "node:sqlite";
+import type { Express } from "express";
+
+import { createApp } from "./app.js";
+
+import { openDatabase } from "./database/connection.js";
+
+import { initializeDatabase } from "./database/initialize.js";
+
+import { loadAuthConfig } from "./config/auth.config.js";
+
+import { SQLiteUserRepository } from "./repositories/sqlite-user.repository.js";
+
+import { BcryptPasswordHasher } from "./utils/bcrypt-password-hasher.js";
+
+import { JwtTokenService } from "./utils/jwt-token-service.js";
+
+import { AuthService } from "./services/auth.service.js";
+
+import { AuthController } from "./controllers/auth.controller.js";
+
+import { createAuthRouter } from "./routes/auth.routes.js";
 
 export interface ApplicationContext {
     app: Express;
@@ -14,8 +31,10 @@ export interface ApplicationContext {
 }
 
 export function createApplication(
-    databasePath: string
+    databasePath: string,
 ): ApplicationContext {
+    const authConfig = loadAuthConfig();
+
     mkdirSync(dirname(databasePath), {
         recursive: true,
     });
@@ -25,7 +44,33 @@ export function createApplication(
     try {
         initializeDatabase(database);
 
-        const app = createApp();
+        const userRepository =
+            new SQLiteUserRepository(database);
+
+        const passwordHasher =
+            new BcryptPasswordHasher(
+                authConfig.bcryptSaltRounds,
+            );
+
+        const tokenService =
+            new JwtTokenService(
+                authConfig.jwtSecret,
+                authConfig.jwtExpirationSeconds,
+            );
+
+        const authService = new AuthService(
+            userRepository,
+            passwordHasher,
+            tokenService,
+        );
+
+        const authController =
+            new AuthController(authService);
+
+        const authRouter =
+            createAuthRouter(authController);
+
+        const app = createApp(authRouter);
 
         return {
             app,
