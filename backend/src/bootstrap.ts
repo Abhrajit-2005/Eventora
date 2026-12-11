@@ -25,6 +25,18 @@ import { AuthController } from "./controllers/auth.controller.js";
 
 import { createAuthRouter } from "./routes/auth.routes.js";
 
+import { SqliteEventRepository } from
+    './repositories/sqlite-event.repository.js';
+
+import { EventService } from
+    './services/event.service.js';
+
+import { EventController } from
+    './controllers/event.controller.js';
+
+import { createEventRouter } from
+    './routes/event.routes.js';
+
 export interface ApplicationContext {
     app: Express;
     database: DatabaseSync;
@@ -70,7 +82,25 @@ export function createApplication(
         const authRouter =
             createAuthRouter(authController);
 
-        const app = createApp(authRouter);
+        const eventRepository = new SqliteEventRepository(
+            database
+        );
+
+        const eventService = new EventService(
+            eventRepository
+        );
+
+        const eventController = new EventController(
+            eventService
+        );
+
+        const eventRouter = createEventRouter(
+            eventController,
+            tokenService
+        );
+
+
+        const app = createApp(authRouter, eventRouter);
 
         return {
             app,

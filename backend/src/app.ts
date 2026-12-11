@@ -7,7 +7,10 @@ import {
     notFoundHandler,
 } from "./middlewares/error.middleware.js";
 
-export function createApp(authRouter?: Router) {
+export function createApp(
+    authRouter?: Router,
+    eventRouter?: Router
+) {
     const app = express();
 
     app.use(helmet());
@@ -15,7 +18,11 @@ export function createApp(authRouter?: Router) {
     app.use(express.json());
 
     if (authRouter) {
-        app.use("/api/auth", authRouter);
+        app.use('/api/auth', authRouter);
+    }
+
+    if (eventRouter) {
+        app.use('/api/events', eventRouter);
     }
 
     app.use(notFoundHandler);
