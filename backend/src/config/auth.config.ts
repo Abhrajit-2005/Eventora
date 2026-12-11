@@ -17,7 +17,6 @@ function parseExpiration(value: string): number {
     }
 
     const amount = Number(match[1]);
-
     const unit = match[2] || "s";
 
     const multipliers: Record<string, number> = {
@@ -41,6 +40,35 @@ function parseExpiration(value: string): number {
     return seconds;
 }
 
+export function loadBcryptSaltRounds(
+    env: NodeJS.ProcessEnv = process.env,
+): number {
+    const saltRounds = Number(
+        env.BCRYPT_SALT_ROUNDS ?? "12",
+    );
+
+    if (
+        !Number.isInteger(saltRounds) ||
+        saltRounds < 4 ||
+        saltRounds > 14
+    ) {
+        throw new Error(
+            "BCRYPT_SALT_ROUNDS must be an integer between 4 and 14",
+        );
+    }
+
+    if (
+        env.NODE_ENV === "production" &&
+        saltRounds < 10
+    ) {
+        throw new Error(
+            "Production bcrypt salt rounds must be at least 10",
+        );
+    }
+
+    return saltRounds;
+}
+
 export function loadAuthConfig(
     env: NodeJS.ProcessEnv = process.env,
 ): AuthConfig {
@@ -60,32 +88,9 @@ export function loadAuthConfig(
         env.JWT_EXPIRES_IN ?? "1h",
     );
 
-    const bcryptSaltRounds = Number(
-        env.BCRYPT_SALT_ROUNDS ?? "12",
-    );
-
-    if (
-        !Number.isInteger(bcryptSaltRounds) ||
-        bcryptSaltRounds < 4 ||
-        bcryptSaltRounds > 14
-    ) {
-        throw new Error(
-            "BCRYPT_SALT_ROUNDS must be an integer between 4 and 14",
-        );
-    }
-
-    if (
-        env.NODE_ENV === "production" &&
-        bcryptSaltRounds < 10
-    ) {
-        throw new Error(
-            "Production bcrypt salt rounds must be at least 10",
-        );
-    }
-
     return {
         jwtSecret,
         jwtExpirationSeconds,
-        bcryptSaltRounds,
+        bcryptSaltRounds: loadBcryptSaltRounds(env),
     };
 }
