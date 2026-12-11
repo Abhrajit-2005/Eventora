@@ -88,10 +88,62 @@ export class SqliteEventRepository implements EventRepository {
     }
 
     search(
-        _filters: EventSearchFilters,
-        _now: string
+        filters: EventSearchFilters,
+        now: string
     ): Event[] {
-        throw new Error('Method not implemented');
+        const conditions: string[] = [
+            'event_date_time >= ?',
+            'deleted_at IS NULL'
+        ];
+
+        const params: (string | number)[] = [now];
+
+        if (filters.name !== undefined) {
+            conditions.push('INSTR(LOWER(name), LOWER(?)) > 0');
+            params.push(filters.name);
+        }
+
+        if (filters.venue !== undefined) {
+            conditions.push('INSTR(LOWER(venue), LOWER(?)) > 0');
+            params.push(filters.venue);
+        }
+
+        if (filters.category !== undefined) {
+            conditions.push('LOWER(category) = LOWER(?)');
+            params.push(filters.category);
+        }
+
+        if (filters.startDate !== undefined) {
+            conditions.push('event_date_time >= ?');
+            params.push(filters.startDate);
+        }
+
+        if (filters.endDate !== undefined) {
+            conditions.push('event_date_time <= ?');
+            params.push(filters.endDate);
+        }
+
+        if (filters.minPricePaise !== undefined) {
+            conditions.push('ticket_price_paise >= ?');
+            params.push(filters.minPricePaise);
+        }
+
+        if (filters.maxPricePaise !== undefined) {
+            conditions.push('ticket_price_paise <= ?');
+            params.push(filters.maxPricePaise);
+        }
+
+        const query = `
+        SELECT *
+        FROM events
+        WHERE ${conditions.join(' AND ')}
+        ORDER BY event_date_time ASC, id ASC
+    `;
+
+        const rows = this.database.prepare(query)
+            .all(...params) as unknown as EventRow[];
+
+        return rows.map(row => this.toDomain(row));
     }
 
     update(
