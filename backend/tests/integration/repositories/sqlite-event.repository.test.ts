@@ -15,6 +15,8 @@ import { SqliteEventRepository } from "../../../src/repositories/sqlite-event.re
 import type { CreateEventInput } from "../../../src/models/event.model.js";
 
 import { createTestDatabase } from "../../helpers/testDatabase.js";
+import { DuplicateEventCodeError } from
+    '../../../src/errors/duplicate-event-code.error.js';
 
 describe("SqliteEventRepository", () => {
     let database: DatabaseSync;
@@ -1053,6 +1055,87 @@ describe("SqliteEventRepository", () => {
             expect(
                 repository.findById(second.id)?.seatsAvailable
             ).toBe(100);
+        });
+    });
+
+    describe('Database-level duplicate event code handling', () => {
+        it('should throw DuplicateEventCodeError when creating a duplicate event', () => {
+            const originalEvent = repository.create(eventInput);
+
+            expect(() => {
+                repository.create({
+                    ...eventInput,
+                    name: 'Another Music Festival'
+                });
+            }).toThrow(DuplicateEventCodeError);
+
+            expect(
+                repository.findByCode(eventInput.eventCode)
+            ).toEqual(originalEvent);
+        });
+
+        it('should throw DuplicateEventCodeError when updating to an existing code', () => {
+            const first = repository.create(eventInput);
+
+            const second = repository.create({
+                ...eventInput,
+                eventCode: 'EVT002',
+                name: 'Tech Conference'
+            });
+
+            expect(() => {
+                repository.update(second.id, {
+                    eventCode: first.eventCode
+                });
+            }).toThrow(DuplicateEventCodeError);
+
+            expect(
+                repository.findById(first.id)
+            ).toEqual(first);
+
+            expect(
+                repository.findById(second.id)
+            ).toEqual(second);
+        });
+
+        it('should preserve uniqueness for soft-deleted events', () => {
+            const event = repository.create(eventInput);
+
+            repository.softDelete(
+                event.id,
+                '2030-06-01T10:00:00.000Z'
+            );
+
+            expect(() => {
+                repository.create({
+                    ...eventInput,
+                    name: 'New Music Festival'
+                });
+            }).toThrow(DuplicateEventCodeError);
+        });
+
+        it('should not translate unrelated constraint violations into duplicate code errors', () => {
+            const invalidInput = {
+                ...eventInput,
+                name: null as unknown as string
+            };
+
+            let capturedError: unknown;
+
+            try {
+                repository.create(invalidInput);
+            } catch (error) {
+                capturedError = error;
+            }
+
+            expect(capturedError).toBeInstanceOf(Error);
+
+            expect(capturedError)
+                .not.toBeInstanceOf(DuplicateEventCodeError);
+
+            expect(
+                repository.findByCode(eventInput.eventCode)
+            ).toBeNull();
         });
     });
 });
