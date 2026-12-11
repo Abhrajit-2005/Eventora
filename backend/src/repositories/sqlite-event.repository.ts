@@ -75,8 +75,16 @@ export class SqliteEventRepository implements EventRepository {
         return row ? this.toDomain(row) : null;
     }
 
-    findUpcoming(_now: string): Event[] {
-        throw new Error('Method not implemented');
+    findUpcoming(now: string): Event[] {
+        const rows = this.database.prepare(`
+        SELECT *
+        FROM events
+        WHERE event_date_time >= ?
+            AND deleted_at IS NULL
+        ORDER BY event_date_time ASC, id ASC
+    `).all(now) as unknown as EventRow[];
+
+        return rows.map(row => this.toDomain(row));
     }
 
     search(
