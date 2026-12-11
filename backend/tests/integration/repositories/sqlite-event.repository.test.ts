@@ -794,4 +794,265 @@ describe("SqliteEventRepository", () => {
             }).toThrow();
         });
     });
+
+    describe("increaseAvailableSeats", () => {
+        it("should increase the available seats of an event", () => {
+            const event = repository.create(eventInput);
+
+            const result = repository.increaseAvailableSeats(
+                event.id,
+                20
+            );
+
+            expect(result).toBe(true);
+
+            expect(
+                repository.findById(event.id)?.seatsAvailable
+            ).toBe(120);
+        });
+
+        it("should increase seats for a sold-out event", () => {
+            const event = repository.create({
+                ...eventInput,
+                seatsAvailable: 0
+            });
+
+            expect(
+                repository.increaseAvailableSeats(event.id, 10)
+            ).toBe(true);
+
+            expect(
+                repository.findById(event.id)?.seatsAvailable
+            ).toBe(10);
+        });
+
+        it("should return false for a nonexistent event", () => {
+            expect(
+                repository.increaseAvailableSeats(99999, 10)
+            ).toBe(false);
+        });
+
+        it("should not increase seats for a soft-deleted event", () => {
+            const event = repository.create(eventInput);
+
+            repository.softDelete(
+                event.id,
+                "2030-06-01T10:00:00.000Z"
+            );
+
+            expect(
+                repository.increaseAvailableSeats(event.id, 10)
+            ).toBe(false);
+
+            expect(
+                repository.findById(event.id)?.seatsAvailable
+            ).toBe(event.seatsAvailable);
+        });
+
+        it("should support consecutive seat increments", () => {
+            const event = repository.create(eventInput);
+
+            expect(
+                repository.increaseAvailableSeats(event.id, 10)
+            ).toBe(true);
+
+            expect(
+                repository.increaseAvailableSeats(event.id, 20)
+            ).toBe(true);
+
+            const row = database.prepare(`
+            SELECT seats_available
+            FROM events
+            WHERE id = ?
+        `).get(event.id);
+
+            expect(row).toMatchObject({
+                seats_available: 130
+            });
+        });
+
+        it.each([
+            0,
+            -10,
+            1.5,
+            NaN,
+            Infinity,
+            Number.MAX_SAFE_INTEGER + 1
+        ])("should reject invalid seat increment %s", (seats) => {
+            const event = repository.create(eventInput);
+
+            expect(
+                repository.increaseAvailableSeats(event.id, seats)
+            ).toBe(false);
+
+            expect(
+                repository.findById(event.id)?.seatsAvailable
+            ).toBe(event.seatsAvailable);
+        });
+
+        it("should prevent seat availability from exceeding safe integer limits", () => {
+            const event = repository.create(eventInput);
+
+            expect(
+                repository.increaseAvailableSeats(
+                    event.id,
+                    Number.MAX_SAFE_INTEGER
+                )
+            ).toBe(false);
+
+            expect(
+                repository.findById(event.id)?.seatsAvailable
+            ).toBe(event.seatsAvailable);
+        });
+    });
+
+    describe("decreaseAvailableSeats", () => {
+        it("should decrease the available seats of an event", () => {
+            const event = repository.create(eventInput);
+
+            const result = repository.decreaseAvailableSeats(
+                event.id,
+                20
+            );
+
+            expect(result).toBe(true);
+
+            expect(
+                repository.findById(event.id)?.seatsAvailable
+            ).toBe(80);
+        });
+
+        it("should allow booking all remaining seats", () => {
+            const event = repository.create(eventInput);
+
+            expect(
+                repository.decreaseAvailableSeats(
+                    event.id,
+                    event.seatsAvailable
+                )
+            ).toBe(true);
+
+            expect(
+                repository.findById(event.id)?.seatsAvailable
+            ).toBe(0);
+        });
+
+        it("should reject requests exceeding available seats", () => {
+            const event = repository.create({
+                ...eventInput,
+                seatsAvailable: 5
+            });
+
+            expect(
+                repository.decreaseAvailableSeats(event.id, 6)
+            ).toBe(false);
+
+            expect(
+                repository.findById(event.id)?.seatsAvailable
+            ).toBe(5);
+        });
+
+        it("should reject seat deductions for sold-out events", () => {
+            const event = repository.create({
+                ...eventInput,
+                seatsAvailable: 0
+            });
+
+            expect(
+                repository.decreaseAvailableSeats(event.id, 1)
+            ).toBe(false);
+
+            expect(
+                repository.findById(event.id)?.seatsAvailable
+            ).toBe(0);
+        });
+
+        it("should return false for a nonexistent event", () => {
+            expect(
+                repository.decreaseAvailableSeats(99999, 10)
+            ).toBe(false);
+        });
+
+        it("should not decrease seats for a soft-deleted event", () => {
+            const event = repository.create(eventInput);
+
+            repository.softDelete(
+                event.id,
+                "2030-06-01T10:00:00.000Z"
+            );
+
+            expect(
+                repository.decreaseAvailableSeats(event.id, 10)
+            ).toBe(false);
+
+            expect(
+                repository.findById(event.id)?.seatsAvailable
+            ).toBe(event.seatsAvailable);
+        });
+
+        it("should prevent overbooking across consecutive requests", () => {
+            const event = repository.create({
+                ...eventInput,
+                seatsAvailable: 5
+            });
+
+            expect(
+                repository.decreaseAvailableSeats(event.id, 3)
+            ).toBe(true);
+
+            expect(
+                repository.decreaseAvailableSeats(event.id, 3)
+            ).toBe(false);
+
+            const row = database.prepare(`
+            SELECT seats_available
+            FROM events
+            WHERE id = ?
+        `).get(event.id);
+
+            expect(row).toMatchObject({
+                seats_available: 2
+            });
+        });
+
+        it.each([
+            0,
+            -10,
+            1.5,
+            NaN,
+            Infinity,
+            Number.MAX_SAFE_INTEGER + 1
+        ])("should reject invalid seat decrement %s", (seats) => {
+            const event = repository.create(eventInput);
+
+            expect(
+                repository.decreaseAvailableSeats(event.id, seats)
+            ).toBe(false);
+
+            expect(
+                repository.findById(event.id)?.seatsAvailable
+            ).toBe(event.seatsAvailable);
+        });
+
+        it("should not modify the inventory of unrelated events", () => {
+            const first = repository.create(eventInput);
+
+            const second = repository.create({
+                ...eventInput,
+                eventCode: "EVT002"
+            });
+
+            expect(
+                repository.decreaseAvailableSeats(first.id, 20)
+            ).toBe(true);
+
+            expect(
+                repository.findById(first.id)?.seatsAvailable
+            ).toBe(80);
+
+            expect(
+                repository.findById(second.id)?.seatsAvailable
+            ).toBe(100);
+        });
+    });
 });
