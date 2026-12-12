@@ -1,0 +1,183 @@
+name: Eventora CI
+
+on:
+  push:
+    branches:
+      - main
+
+  pull_request:
+    branches:
+      - main
+
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NODE_VERSION: "24"
+
+jobs:
+  backend:
+    name: Backend Verification
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    defaults:
+      run:
+        working-directory: backend
+
+    env:
+      NODE_ENV: test
+      DATABASE_PATH: ${{ runner.temp }}/eventora-test.sqlite
+      JWT_SECRET: test-only-secret-never-use-in-production-123456
+      JWT_EXPIRES_IN: 1h
+      BCRYPT_SALT_ROUNDS: "4"
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+
+      - name: Verify runtime versions
+        run: |
+          node --version
+          npm --version
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Create test reports directory
+        run: mkdir -p test-results
+
+      - name: Run tests with coverage and JUnit reporting
+        run: |
+          npx vitest run --coverage \
+            --reporter=default \
+            --reporter=junit \
+            --outputFile.junit=./test-results/junit.xml
+
+      - name: Upload backend test results
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: backend-test-results
+          path: backend/test-results/
+          retention-days: 30
+          if-no-files-found: error
+
+      - name: Upload backend coverage
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: backend-coverage
+          path: backend/coverage/
+          retention-days: 30
+          if-no-files-found: error
+
+      - name: Build backend
+        run: npm run build
+
+      - name: Verify backend build output
+        run: |
+          test -f dist/server.js
+          test -f dist/scripts/seed-admin.js
+
+      - name: Upload backend build
+        uses: actions/upload-artifact@v7
+        with:
+          name: backend-build
+          path: backend/dist/
+          retention-days: 30
+          if-no-files-found: error
+
+  frontend:
+    name: Frontend Verification
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    defaults:
+      run:
+        working-directory: frontend
+
+    env:
+      VITE_API_BASE_URL: http://localhost:4000/api
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Verify runtime versions
+        run: |
+          node --version
+          npm --version
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run ESLint
+        run: npm run lint
+
+      - name: Verify TypeScript and build frontend
+        run: npm run build
+
+      - name: Verify frontend build output
+        run: test -f dist/index.html
+
+      - name: Upload frontend build
+        uses: actions/upload-artifact@v7
+        with:
+          name: frontend-build
+          path: frontend/dist/
+          retention-days: 30
+          if-no-files-found: error
+
+  quality-gate:
+    name: CI Quality Gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    needs:
+      - backend
+      - frontend
+
+    if: ${{ always() }}
+
+    steps:
+      - name: Verify all CI jobs succeeded
+        env:
+          BACKEND_RESULT: ${{ needs.backend.result }}
+          FRONTEND_RESULT: ${{ needs.frontend.result }}
+
+        run: |
+          echo "Backend result: $BACKEND_RESULT"
+          echo "Frontend result: $FRONTEND_RESULT"
+
+          if [ "$BACKEND_RESULT" != "success" ] || \
+             [ "$FRONTEND_RESULT" != "success" ]; then
+            echo "CI quality gate failed."
+            exit 1
+          fi
+
+          echo "All CI verification checks passed."
