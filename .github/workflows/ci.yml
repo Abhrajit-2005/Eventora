@@ -33,7 +33,6 @@ jobs:
 
     env:
       NODE_ENV: test
-      DATABASE_PATH: ${{ runner.temp }}/eventora-test.sqlite
       JWT_SECRET: test-only-secret-never-use-in-production-123456
       JWT_EXPIRES_IN: 1h
       BCRYPT_SALT_ROUNDS: "4"
@@ -63,6 +62,8 @@ jobs:
         run: mkdir -p test-results
 
       - name: Run tests with coverage and JUnit reporting
+        env:
+          DATABASE_PATH: ${{ runner.temp }}/eventora-test.sqlite
         run: |
           npx vitest run --coverage \
             --reporter=default \
