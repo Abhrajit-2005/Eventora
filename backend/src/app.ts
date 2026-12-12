@@ -9,7 +9,8 @@ import {
 
 export function createApp(
     authRouter?: Router,
-    eventRouter?: Router
+    eventRouter?: Router,
+    bookingRouter?: Router
 ) {
     const app = express();
 
@@ -23,6 +24,10 @@ export function createApp(
 
     if (eventRouter) {
         app.use('/api/events', eventRouter);
+    }
+
+    if (bookingRouter) {
+        app.use('/api', bookingRouter);
     }
 
     app.use(notFoundHandler);

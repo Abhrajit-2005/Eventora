@@ -37,6 +37,34 @@ import { EventController } from
 import { createEventRouter } from
     './routes/event.routes.js';
 
+import {
+    SqliteBookingRepository,
+} from './repositories/sqlite-booking.repository.js';
+
+import {
+    SqliteTransactionManager,
+} from './database/sqlite-transaction-manager.js';
+
+import {
+    BookingService,
+} from './services/booking.service.js';
+
+import {
+    EventInventoryService,
+} from './services/event-inventory.service.js';
+
+import {
+    BookingController,
+} from './controllers/booking.controller.js';
+
+import {
+    EventInventoryController,
+} from './controllers/event-inventory.controller.js';
+
+import {
+    createBookingRouter,
+} from './routes/booking.routes.js';
+
 export interface ApplicationContext {
     app: Express;
     database: DatabaseSync;
@@ -99,8 +127,36 @@ export function createApplication(
             tokenService
         );
 
+        const bookingRepository =
+            new SqliteBookingRepository(database);
 
-        const app = createApp(authRouter, eventRouter);
+        const transactionManager =
+            new SqliteTransactionManager(database);
+
+        const bookingService = new BookingService(
+            eventRepository,
+            bookingRepository,
+            transactionManager,
+        );
+
+        const inventoryService = new EventInventoryService(
+            eventRepository,
+            transactionManager,
+        );
+
+        const bookingController =
+            new BookingController(bookingService);
+
+        const inventoryController =
+            new EventInventoryController(inventoryService);
+
+        const bookingRouter = createBookingRouter(
+            bookingController,
+            inventoryController,
+            tokenService,
+        );
+
+        const app = createApp(authRouter, eventRouter, bookingRouter);
 
         return {
             app,
