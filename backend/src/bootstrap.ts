@@ -156,7 +156,7 @@ export function createApplication(
             tokenService,
         );
 
-        const app = createApp(authRouter, eventRouter, bookingRouter);
+        const app = createApp(authRouter, eventRouter, bookingRouter, process.env.FRONTEND_URL);
 
         return {
             app,

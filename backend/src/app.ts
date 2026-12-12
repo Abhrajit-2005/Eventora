@@ -10,12 +10,19 @@ import {
 export function createApp(
     authRouter?: Router,
     eventRouter?: Router,
-    bookingRouter?: Router
+    bookingRouter?: Router,
+    frontendUrl: string = 'http://localhost:5173',
 ) {
     const app = express();
 
     app.use(helmet());
-    app.use(cors());
+
+    app.use(cors({
+        origin: (origin, callback) => {
+            callback(null, origin === frontendUrl);
+        },
+    }));
+
     app.use(express.json());
 
     app.get('/api/health', (_req, res) => {
