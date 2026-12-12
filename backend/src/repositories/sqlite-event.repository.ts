@@ -14,6 +14,10 @@ import type {
 import { DuplicateEventCodeError } from
     '../errors/duplicate-event-code.error.js';
 
+import type {
+    HistoricalEventRepository,
+} from '../interfaces/historical-event.repository.js';
+
 interface EventRow {
     id: number;
     event_code: string;
@@ -27,7 +31,7 @@ interface EventRow {
     deleted_at: string | null;
 }
 
-export class SqliteEventRepository implements EventRepository {
+export class SqliteEventRepository implements EventRepository, HistoricalEventRepository {
     constructor(private readonly database: DatabaseSync) { }
 
     create(input: CreateEventInput): Event {
@@ -265,6 +269,17 @@ export class SqliteEventRepository implements EventRepository {
     `).run(seats, id, seats);
 
         return result.changes === 1;
+    }
+
+    findByIdIncludingDeleted(_id: number): Event | null {
+        throw new Error('Not implemented');
+    }
+
+    restoreSeatsForCancellation(
+        _id: number,
+        _seats: number
+    ): boolean {
+        throw new Error('Not implemented');
     }
 
     private isDuplicateEventCodeError(
