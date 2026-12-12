@@ -20,3 +20,17 @@ export interface EventSearchFilters {
     minPricePaise?: number;
     maxPricePaise?: number;
 }
+
+export interface CreateEventInput {
+    eventCode: string;
+    name: string;
+    venue: string;
+    category: string;
+    eventDateTime: string;
+    ticketPricePaise: number;
+    seatsAvailable: number;
+}
+
+export type UpdateEventInput = Partial<
+    Omit<CreateEventInput, 'seatsAvailable'>
+>;

@@ -39,7 +39,49 @@ import {
     ErrorState,
 } from '../../../components/ui/ErrorState';
 
+import {
+    Plus,
+    CircleCheck,
+    CircleAlert,
+    X,
+} from 'lucide-react';
+
+import {
+    AdminEventActions,
+} from '../components/AdminEventActions';
+
+import {
+    EventFormDialog,
+} from '../components/EventFormDialog';
+
+import {
+    AddSeatsDialog,
+} from '../components/AddSeatsDialog';
+
+import {
+    DeleteEventDialog,
+} from '../components/DeleteEventDialog';
+
+import type { Event } from '../../../types/event';
+
+type AdminDialogState =
+    | { type: 'create' }
+    | { type: 'edit'; event: Event }
+    | { type: 'add-seats'; event: Event }
+    | { type: 'delete'; event: Event }
+    | null;
+
+interface AdminFeedback {
+    type: 'success' | 'error';
+    message: string;
+}
+
 export function ManageEventsPage() {
+    const [dialog, setDialog] =
+        useState<AdminDialogState>(null);
+
+    const [feedback, setFeedback] =
+        useState<AdminFeedback | null>(null);
     const {
         events,
         isLoading,
@@ -95,6 +137,61 @@ export function ManageEventsPage() {
         applyFilters({});
     }
 
+    function openCreateDialog() {
+        setFeedback(null);
+        setDialog({ type: 'create' });
+    }
+
+    function openEditDialog(event: Event) {
+        setFeedback(null);
+        setDialog({
+            type: 'edit',
+            event,
+        });
+    }
+
+    function openAddSeatsDialog(event: Event) {
+        setFeedback(null);
+        setDialog({
+            type: 'add-seats',
+            event,
+        });
+    }
+
+    function openDeleteDialog(event: Event) {
+        setFeedback(null);
+        setDialog({
+            type: 'delete',
+            event,
+        });
+    }
+
+    function closeDialog() {
+        setDialog(null);
+    }
+
+    function handleMutationSuccess(message: string) {
+        setDialog(null);
+
+        setFeedback({
+            type: 'success',
+            message,
+        });
+
+        refresh();
+    }
+
+    function handleMutationUncertain(message: string) {
+        setDialog(null);
+
+        setFeedback({
+            type: 'error',
+            message: `${message} Clear your search filters if necessary.`,
+        });
+
+        refresh();
+    }
+
     return (
         <div className="space-y-6">
 
@@ -126,28 +223,89 @@ export function ManageEventsPage() {
 
                 </div>
 
-                <button
-                    type="button"
-                    onClick={refresh}
-                    disabled={isLoading}
-                    className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-600 transition hover:bg-slate-100 disabled:opacity-50"
-                >
+                <div className="flex flex-wrap items-center gap-3">
 
-                    <RefreshCw
-                        size={17}
-                        aria-hidden="true"
-                        className={
-                            isLoading ? 'animate-spin' : ''
-                        }
-                    />
+                    <button
+                        type="button"
+                        onClick={refresh}
+                        disabled={isLoading}
+                        className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-600 hover:bg-slate-100 disabled:opacity-50"
+                    >
+                        <RefreshCw
+                            size={17}
+                            aria-hidden="true"
+                            className={
+                                isLoading ? 'animate-spin' : ''
+                            }
+                        />
 
-                    Refresh
+                        Refresh
+                    </button>
 
-                </button>
+                    <button
+                        type="button"
+                        onClick={openCreateDialog}
+                        className="inline-flex items-center gap-2 rounded-xl bg-primary-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-primary-700"
+                    >
+                        <Plus
+                            size={19}
+                            aria-hidden="true"
+                        />
+
+                        Create event
+                    </button>
+
+                </div>
 
             </div>
 
             {/* Search and filters */}
+
+            {feedback && (
+                <div
+                    role={
+                        feedback.type === 'success'
+                            ? 'status'
+                            : 'alert'
+                    }
+                    className={`flex items-start gap-3 rounded-xl border p-4 text-sm ${feedback.type === 'success'
+                        ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                        : 'border-red-200 bg-red-50 text-red-700'
+                        }`}
+                >
+
+                    {feedback.type === 'success' ? (
+                        <CircleCheck
+                            size={22}
+                            className="shrink-0"
+                            aria-hidden="true"
+                        />
+                    ) : (
+                        <CircleAlert
+                            size={22}
+                            className="shrink-0"
+                            aria-hidden="true"
+                        />
+                    )}
+
+                    <p className="flex-1 leading-relaxed">
+                        {feedback.message}
+                    </p>
+
+                    <button
+                        type="button"
+                        onClick={() => setFeedback(null)}
+                        aria-label="Dismiss notification"
+                        className="rounded-lg p-1 hover:bg-black/5"
+                    >
+                        <X
+                            size={18}
+                            aria-hidden="true"
+                        />
+                    </button>
+
+                </div>
+            )}
 
             <EventFilters
                 values={filterValues}
@@ -257,7 +415,9 @@ export function ManageEventsPage() {
 
                         <EmptyState
                             title="No upcoming events"
-                            description="Events will appear here when they are added to the system."
+                            description="Create your first event and start accepting ticket bookings."
+                            actionLabel="Create event"
+                            onAction={openCreateDialog}
                         />
 
                     )
@@ -267,11 +427,58 @@ export function ManageEventsPage() {
                     <AdminEventTable
                         events={upcomingEvents}
                         now={now}
+                        renderActions={(event) => (
+                            <AdminEventActions
+                                event={event}
+                                onEdit={openEditDialog}
+                                onAddSeats={openAddSeatsDialog}
+                                onDelete={openDeleteDialog}
+                            />
+                        )}
                     />
 
                 )}
 
             </section>
+
+            {dialog?.type === 'create' && (
+                <EventFormDialog
+                    key="create"
+                    onClose={closeDialog}
+                    onSuccess={handleMutationSuccess}
+                    onUncertain={handleMutationUncertain}
+                />
+            )}
+
+            {dialog?.type === 'edit' && (
+                <EventFormDialog
+                    key={`edit-${dialog.event.id}`}
+                    event={dialog.event}
+                    onClose={closeDialog}
+                    onSuccess={handleMutationSuccess}
+                    onUncertain={handleMutationUncertain}
+                />
+            )}
+
+            {dialog?.type === 'add-seats' && (
+                <AddSeatsDialog
+                    key={`seats-${dialog.event.id}`}
+                    event={dialog.event}
+                    onClose={closeDialog}
+                    onSuccess={handleMutationSuccess}
+                    onUncertain={handleMutationUncertain}
+                />
+            )}
+
+            {dialog?.type === 'delete' && (
+                <DeleteEventDialog
+                    key={`delete-${dialog.event.id}`}
+                    event={dialog.event}
+                    onClose={closeDialog}
+                    onSuccess={handleMutationSuccess}
+                    onUncertain={handleMutationUncertain}
+                />
+            )}
 
         </div>
     );
