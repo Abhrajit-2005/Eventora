@@ -22,5 +22,3 @@ coverage/
 
 # Dependencies
 node_modules/
-
-prompts/
