@@ -5,8 +5,6 @@ import {
     expect,
     it,
 } from 'vitest';
-import type { DatabaseSync } from 'node:sqlite';
-
 import { openDatabase } from '../../../src/database/connection.js';
 import { initializeDatabase } from '../../../src/database/initialize.js';
 
@@ -19,7 +17,7 @@ import type {
 import { createTestDatabase } from '../../helpers/testDatabase.js';
 
 describe('SqliteBookingRepository', () => {
-    let database: DatabaseSync;
+    let database: ReturnType<typeof openDatabase>;
     let repository: SqliteBookingRepository;
     let testDatabase: ReturnType<typeof createTestDatabase>;
 

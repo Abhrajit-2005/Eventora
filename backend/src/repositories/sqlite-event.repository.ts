@@ -271,15 +271,36 @@ export class SqliteEventRepository implements EventRepository, HistoricalEventRe
         return result.changes === 1;
     }
 
-    findByIdIncludingDeleted(_id: number): Event | null {
-        throw new Error('Not implemented');
+    findByIdIncludingDeleted(id: number): Event | null {
+        const row = this.database.prepare(`
+        SELECT *
+        FROM events
+        WHERE id = ?
+    `).get(id) as EventRow | undefined;
+
+        return row ? this.toDomain(row) : null;
     }
 
     restoreSeatsForCancellation(
-        _id: number,
-        _seats: number
+        id: number,
+        seats: number
     ): boolean {
-        throw new Error('Not implemented');
+        if (!Number.isSafeInteger(seats) || seats <= 0) {
+            return false;
+        }
+
+        const result = this.database.prepare(`
+        UPDATE events
+        SET seats_available = seats_available + ?
+        WHERE id = ?
+          AND seats_available <= ?
+    `).run(
+            seats,
+            id,
+            Number.MAX_SAFE_INTEGER - seats,
+        );
+
+        return Number(result.changes) === 1;
     }
 
     private isDuplicateEventCodeError(

@@ -10,6 +10,7 @@ import type {
     BookingRepository,
 } from '../interfaces/booking.repository.js';
 
+
 interface BookingRow {
     id: number;
     user_id: number;
