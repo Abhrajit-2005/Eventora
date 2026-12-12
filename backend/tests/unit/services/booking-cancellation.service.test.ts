@@ -30,6 +30,10 @@ import type {
     TransactionManager,
 } from '../../../src/interfaces/transaction-manager.js';
 
+import type {
+    BookingHistoryRepository,
+} from '../../../src/interfaces/booking-history.repository.js';
+
 describe('BookingService - cancellation', () => {
     const now = '2030-01-01T10:00:00.000Z';
 
@@ -87,6 +91,11 @@ describe('BookingService - cancellation', () => {
 
         cancel:
             vi.fn<BookingRepository['cancel']>(),
+
+        findDetailsByUserId:
+            vi.fn<
+                BookingHistoryRepository['findDetailsByUserId']
+            >(),
     };
 
     const transactionRun = vi.fn();

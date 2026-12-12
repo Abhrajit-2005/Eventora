@@ -20,6 +20,15 @@ import type {
     HistoricalEventRepository,
 } from '../interfaces/historical-event.repository.js';
 
+import type {
+    Booking,
+    BookingDetails,
+} from '../models/booking.model.js';
+
+import type {
+    BookingHistoryRepository,
+} from '../interfaces/booking-history.repository.js';
+
 export class BookingService {
     constructor(
         private readonly eventRepository: Pick<
@@ -30,7 +39,7 @@ export class BookingService {
         private readonly bookingRepository: Pick<
             BookingRepository,
             'create' | 'findById' | 'cancel'
-        >,
+        > & BookingHistoryRepository,
 
         private readonly transactionManager: TransactionManager,
 
@@ -210,5 +219,9 @@ export class BookingService {
                 status: 'cancelled',
             };
         });
+    }
+
+    getMyBookings(_userId: number): BookingDetails[] {
+        throw new Error('Not implemented');
     }
 }

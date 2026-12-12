@@ -28,6 +28,10 @@ import type {
     HistoricalEventRepository,
 } from '../../../src/interfaces/historical-event.repository.js';
 
+import type {
+    BookingHistoryRepository,
+} from '../../../src/interfaces/booking-history.repository.js';
+
 describe('BookingService - booking creation', () => {
     const now = '2030-01-01T10:00:00.000Z';
 
@@ -74,6 +78,11 @@ describe('BookingService - booking creation', () => {
 
         cancel:
             vi.fn<BookingRepository['cancel']>(),
+
+        findDetailsByUserId:
+            vi.fn<
+                BookingHistoryRepository['findDetailsByUserId']
+            >(),
     };
 
     const transactionRun = vi.fn();
