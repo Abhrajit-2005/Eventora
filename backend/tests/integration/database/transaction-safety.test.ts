@@ -7,8 +7,6 @@ import {
     vi,
 } from 'vitest';
 
-import type { DatabaseSync } from 'node:sqlite';
-
 import { openDatabase } from '../../../src/database/connection.js';
 
 import { withTransaction } from '../../../src/database/transaction.js';
@@ -48,7 +46,7 @@ describe('SQLite transaction safety', () => {
     }
 
     function count(
-        connection: DatabaseSync = database
+        connection: ReturnType<typeof openDatabase> = database
     ): number {
         const row = connection.prepare(`
             SELECT COUNT(*) AS count
