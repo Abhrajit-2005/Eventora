@@ -20,5 +20,11 @@ dist/
 # Test coverage output
 coverage/
 
+# Generated test reports
+test-results/
+
 # Dependencies
 node_modules/
+
+# Debug logs
+npm-debug.log*
