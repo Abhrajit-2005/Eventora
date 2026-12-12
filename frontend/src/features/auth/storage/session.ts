@@ -1,4 +1,5 @@
 import type { User } from '../../../types/user';
+import { isTokenExpired } from './token-expiry';
 
 export interface AuthSession {
     token: string;
@@ -47,7 +48,7 @@ function readStoredSession(): AuthSession | null {
 
         const parsed: unknown = JSON.parse(stored);
 
-        if (!isValidSession(parsed)) {
+        if (!isValidSession(parsed) || isTokenExpired(parsed.token)) {
             sessionStorage.removeItem(SESSION_KEY);
             return null;
         }
@@ -74,7 +75,7 @@ export const sessionStore = {
     },
 
     setSession(session: AuthSession): void {
-        if (!isValidSession(session)) {
+        if (!isValidSession(session) || isTokenExpired(session.token)) {
             throw new Error('Invalid authentication session');
         }
 

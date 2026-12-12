@@ -1,7 +1,10 @@
 import {
+    useEffect,
     useSyncExternalStore,
     type ReactNode,
 } from 'react';
+
+import { getTokenExpiry } from '../storage/token-expiry';
 
 import { AuthContext } from './auth-context';
 
@@ -25,6 +28,50 @@ export function AuthProvider({
         sessionStore.subscribe,
         sessionStore.getSession,
     );
+
+    useEffect(() => {
+        if (!session) {
+            return;
+        }
+
+        let timer: number | undefined;
+
+        function checkExpiry() {
+            window.clearTimeout(timer);
+
+            // Do not invalidate a newer login session.
+            if (sessionStore.getSession() !== session) {
+                return;
+            }
+
+            const expiry = getTokenExpiry(session!.token);
+
+            if (expiry === null || expiry <= Date.now()) {
+                sessionStore.clearSession();
+                return;
+            }
+
+            const remaining = expiry - Date.now();
+
+            timer = window.setTimeout(
+                checkExpiry,
+                Math.min(remaining, 2_147_483_647),
+            );
+        }
+
+        checkExpiry();
+
+        window.addEventListener('focus', checkExpiry);
+
+        return () => {
+            window.clearTimeout(timer);
+
+            window.removeEventListener(
+                'focus',
+                checkExpiry,
+            );
+        };
+    }, [session]);
 
     async function login(
         input: LoginInput,

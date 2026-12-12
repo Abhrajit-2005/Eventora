@@ -7,16 +7,16 @@ import {
 
 import { CircleCheck } from 'lucide-react';
 
-import { AuthLayout } from '../components/AuthLayout';
+import { AuthLayout } from '../../../features/auth/components/AuthLayout';
 
-import { AuthForm } from '../components/AuthForm';
+import { AuthForm } from '../../../features/auth/components/AuthForm';
 
-import { useAuth } from '../hooks/useAuth';
+import { useAuth } from '../../../features/auth/hooks/useAuth';
 
 import type {
     AuthMode,
     AuthFormValues,
-} from '../schemas/auth.schema';
+} from '../../../features/auth/schemas/auth.schema';
 
 interface AuthPageProps {
     mode: AuthMode;
