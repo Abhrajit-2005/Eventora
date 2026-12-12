@@ -1,8 +1,4 @@
 import type {
-    Booking,
-} from '../models/booking.model.js';
-
-import type {
     EventRepository,
 } from '../interfaces/event.repository.js';
 
@@ -222,6 +218,6 @@ export class BookingService {
     }
 
     getMyBookings(_userId: number): BookingDetails[] {
-        throw new Error('Not implemented');
+        return this.bookingRepository.findDetailsByUserId(_userId);
     }
 }
