@@ -10,6 +10,13 @@ import type {
     BookingRepository,
 } from '../interfaces/booking.repository.js';
 
+import type {
+    BookingDetails,
+} from '../models/booking.model.js';
+
+import type {
+    BookingHistoryRepository,
+} from '../interfaces/booking-history.repository.js';
 
 interface BookingRow {
     id: number;
@@ -22,7 +29,7 @@ interface BookingRow {
 }
 
 export class SqliteBookingRepository
-    implements BookingRepository {
+    implements BookingRepository, BookingHistoryRepository {
 
     constructor(
         private readonly database: DatabaseSync
@@ -81,6 +88,10 @@ export class SqliteBookingRepository
         `).run(id);
 
         return Number(result.changes) === 1;
+    }
+
+    findDetailsByUserId(_userId: number): BookingDetails[] {
+        throw new Error('Not implemented');
     }
 
     private mapRow(row: BookingRow): Booking {
