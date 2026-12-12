@@ -1,10 +1,28 @@
 import { apiClient } from '../../../api/client';
 import { ApiError } from '../../../api/api-error';
 
-import type { Event } from '../../../types/event';
+import type {
+    Event,
+    EventSearchFilters,
+} from '../../../types/event';
 
 interface EventsResponse {
     events: Event[];
+}
+
+function extractEvents(
+    data: EventsResponse,
+    status: number,
+): Event[] {
+    if (!Array.isArray(data?.events)) {
+        throw new ApiError(
+            'The server returned an invalid event list.',
+            status,
+            'INVALID_RESPONSE',
+        );
+    }
+
+    return data.events;
 }
 
 export const eventsApi = {
@@ -17,14 +35,28 @@ export const eventsApi = {
                 { signal },
             );
 
-        if (!Array.isArray(response.data?.events)) {
-            throw new ApiError(
-                'The server returned an invalid event list.',
-                response.status,
-                'INVALID_RESPONSE',
-            );
-        }
+        return extractEvents(
+            response.data,
+            response.status,
+        );
+    },
 
-        return response.data.events;
+    async search(
+        filters: EventSearchFilters,
+        signal?: AbortSignal,
+    ): Promise<Event[]> {
+        const response =
+            await apiClient.get<EventsResponse>(
+                '/events/search',
+                {
+                    params: filters,
+                    signal,
+                },
+            );
+
+        return extractEvents(
+            response.data,
+            response.status,
+        );
     },
 };

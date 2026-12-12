@@ -10,21 +10,46 @@ import {
     getApiErrorMessage,
 } from '../../../api/api-error';
 
-import type { Event } from '../../../types/event';
+import type {
+    Event,
+    EventSearchFilters,
+} from '../../../types/event';
+
+interface EventsRequest {
+    filters: EventSearchFilters;
+}
+
+interface EventsResult {
+    request: EventsRequest;
+    events: Event[];
+    error: string | null;
+}
 
 export function useEvents() {
-    const [events, setEvents] = useState<Event[]>([]);
+    const [request, setRequest] =
+        useState<EventsRequest>({
+            filters: {},
+        });
 
-    const [isLoading, setIsLoading] = useState(true);
+    const [result, setResult] =
+        useState<EventsResult | null>(null);
 
-    const [error, setError] = useState<string | null>(null);
+    const hasFilters =
+        Object.keys(request.filters).length > 0;
 
-    const [requestId, setRequestId] = useState(0);
+    const applyFilters = useCallback(
+        (filters: EventSearchFilters) => {
+            setRequest({
+                filters: { ...filters },
+            });
+        },
+        [],
+    );
 
     const refresh = useCallback(() => {
-        setIsLoading(true);
-        setError(null);
-        setRequestId((id) => id + 1);
+        setRequest((previous) => ({
+            filters: previous.filters,
+        }));
     }, []);
 
     useEffect(() => {
@@ -32,21 +57,30 @@ export function useEvents() {
 
         async function fetchEvents() {
             try {
-                const data = await eventsApi.getUpcoming(
-                    controller.signal,
-                );
+                const data =
+                    Object.keys(request.filters).length > 0
+                        ? await eventsApi.search(
+                            request.filters,
+                            controller.signal,
+                        )
+                        : await eventsApi.getUpcoming(
+                            controller.signal,
+                        );
 
                 if (!controller.signal.aborted) {
-                    setEvents(data);
-                    setError(null);
+                    setResult({
+                        request,
+                        events: data,
+                        error: null,
+                    });
                 }
             } catch (error) {
                 if (!controller.signal.aborted) {
-                    setError(getApiErrorMessage(error));
-                }
-            } finally {
-                if (!controller.signal.aborted) {
-                    setIsLoading(false);
+                    setResult({
+                        request,
+                        events: [],
+                        error: getApiErrorMessage(error),
+                    });
                 }
             }
         }
@@ -56,12 +90,20 @@ export function useEvents() {
         return () => {
             controller.abort();
         };
-    }, [requestId]);
+    }, [request]);
+
+    const currentResult =
+        result?.request === request
+            ? result
+            : null;
 
     return {
-        events,
-        isLoading,
-        error,
+        events: currentResult?.events ?? [],
+        isLoading: currentResult === null,
+        error: currentResult?.error ?? null,
+        filters: request.filters,
+        hasFilters,
+        applyFilters,
         refresh,
     };
 }

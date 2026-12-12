@@ -10,3 +10,13 @@ export interface Event {
     createdAt: string;
     deletedAt: string | null;
 }
+
+export interface EventSearchFilters {
+    name?: string;
+    venue?: string;
+    category?: string;
+    startDate?: string;
+    endDate?: string;
+    minPricePaise?: number;
+    maxPricePaise?: number;
+}

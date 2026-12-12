@@ -6,6 +6,7 @@ import {
 import {
     CalendarDays,
     RefreshCw,
+    SearchX,
 } from 'lucide-react';
 
 import { EventHero } from '../components/EventHero';
@@ -15,7 +16,17 @@ import {
     EventCardSkeleton,
 } from '../components/EventCardSkeleton';
 
+import {
+    EventFilters,
+} from '../components/EventFilters';
+
 import { useEvents } from '../hooks/useEvents';
+
+import {
+    buildEventFilters,
+    initialFilterValues,
+    type EventFilterValues,
+} from '../utils/events-filter';
 
 import {
     EmptyState,
@@ -30,8 +41,19 @@ export function EventsPage() {
         events,
         isLoading,
         error,
+        filters,
+        hasFilters,
+        applyFilters,
         refresh,
     } = useEvents();
+
+    const [filterValues, setFilterValues] =
+        useState<EventFilterValues>({
+            ...initialFilterValues,
+        });
+
+    const [filterError, setFilterError] =
+        useState<string | null>(null);
 
     const [now, setNow] = useState(Date.now);
 
@@ -45,6 +67,40 @@ export function EventsPage() {
         };
     }, []);
 
+    function handleFilterChange(
+        values: EventFilterValues,
+    ) {
+        setFilterValues(values);
+        setFilterError(null);
+    }
+
+    function handleApplyFilters() {
+        try {
+            const nextFilters =
+                buildEventFilters(filterValues);
+
+            setFilterError(null);
+
+            applyFilters(nextFilters);
+        } catch (error) {
+            setFilterError(
+                error instanceof Error
+                    ? error.message
+                    : 'Invalid search filters.',
+            );
+        }
+    }
+
+    function handleClearFilters() {
+        setFilterValues({
+            ...initialFilterValues,
+        });
+
+        setFilterError(null);
+
+        applyFilters({});
+    }
+
     return (
         <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
 
@@ -53,9 +109,10 @@ export function EventsPage() {
             <section
                 id="upcoming-events"
                 aria-labelledby="events-heading"
-                aria-busy={isLoading}
                 className="mt-12 scroll-mt-28"
             >
+
+                {/* Section heading */}
 
                 <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
 
@@ -108,72 +165,130 @@ export function EventsPage() {
 
                 </div>
 
-                {!isLoading && !error && (
-                    <p
-                        role="status"
-                        className="mb-5 text-sm font-medium text-muted"
-                    >
-                        {events.length}{' '}
-                        {events.length === 1
-                            ? 'event'
-                            : 'events'}{' '}
-                        available
-                    </p>
-                )}
+                {/* Search and filters */}
 
-                {isLoading ? (
+                <EventFilters
+                    values={filterValues}
+                    error={filterError}
+                    activeCount={
+                        Object.keys(filters).length
+                    }
+                    onChange={handleFilterChange}
+                    onApply={handleApplyFilters}
+                    onClear={handleClearFilters}
+                />
 
-                    <>
-                        <p role="status" className="sr-only">
-                            Loading upcoming events
-                        </p>
+                {/* Search results */}
 
-                        <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+                <div aria-busy={isLoading}>
 
-                            {Array.from(
-                                { length: 6 },
-                                (_, index) => (
-                                    <EventCardSkeleton
-                                        key={index}
-                                    />
-                                ),
+                    {!isLoading && !error && (
+                        <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+
+                            <p
+                                role="status"
+                                className="text-sm font-medium text-muted"
+                            >
+                                <span className="font-bold text-heading">
+                                    {events.length}
+                                </span>
+
+                                {' '}
+
+                                {events.length === 1
+                                    ? 'event'
+                                    : 'events'}
+
+                                {hasFilters
+                                    ? ' found'
+                                    : ' available'}
+                            </p>
+
+                            {hasFilters && (
+                                <button
+                                    type="button"
+                                    onClick={handleClearFilters}
+                                    className="text-sm font-medium text-primary-600 hover:underline"
+                                >
+                                    Reset search
+                                </button>
                             )}
 
                         </div>
-                    </>
+                    )}
 
-                ) : error ? (
+                    {isLoading ? (
 
-                    <ErrorState
-                        title="Unable to load events"
-                        message={error}
-                        onRetry={refresh}
-                    />
+                        <>
+                            <p
+                                role="status"
+                                className="sr-only"
+                            >
+                                Loading events
+                            </p>
 
-                ) : events.length === 0 ? (
+                            <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
 
-                    <EmptyState
-                        title="No upcoming events"
-                        description="New experiences are on the way. Check back again soon to discover upcoming events."
-                        actionLabel="Refresh events"
-                        onAction={refresh}
-                    />
+                                {Array.from(
+                                    { length: 6 },
+                                    (_, index) => (
+                                        <EventCardSkeleton
+                                            key={index}
+                                        />
+                                    ),
+                                )}
 
-                ) : (
+                            </div>
+                        </>
 
-                    <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+                    ) : error ? (
 
-                        {events.map((event) => (
-                            <EventCard
-                                key={event.id}
-                                event={event}
-                                now={now}
+                        <ErrorState
+                            title="Unable to load events"
+                            message={error}
+                            onRetry={refresh}
+                        />
+
+                    ) : events.length === 0 ? (
+
+                        hasFilters ? (
+
+                            <EmptyState
+                                icon={SearchX}
+                                title="No matching events"
+                                description="We couldn't find any events matching your search. Try changing your filters or exploring all upcoming events."
+                                actionLabel="Clear filters"
+                                onAction={handleClearFilters}
                             />
-                        ))}
 
-                    </div>
+                        ) : (
 
-                )}
+                            <EmptyState
+                                title="No upcoming events"
+                                description="New experiences are on the way. Check back again soon."
+                                actionLabel="Refresh events"
+                                onAction={refresh}
+                            />
+
+                        )
+
+                    ) : (
+
+                        <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+
+                            {events.map((event) => (
+                                <EventCard
+                                    key={event.id}
+                                    event={event}
+                                    now={now}
+                                />
+                            ))}
+
+                        </div>
+
+                    )}
+
+                </div>
 
             </section>
 
