@@ -123,9 +123,92 @@ export class BookingService {
     }
 
     cancel(
-        _userId: number,
-        _bookingId: number
+        userId: number,
+        bookingId: number
     ): Booking {
-        throw new Error('Not implemented');
+        return this.transactionManager.run(() => {
+            const booking =
+                this.bookingRepository.findById(bookingId);
+
+            if (!booking) {
+                throw new AppError(
+                    404,
+                    'BOOKING_NOT_FOUND',
+                    'Booking not found'
+                );
+            }
+
+            if (booking.userId !== userId) {
+                throw new AppError(
+                    403,
+                    'BOOKING_ACCESS_DENIED',
+                    'You can only cancel your own bookings'
+                );
+            }
+
+            if (booking.status !== 'confirmed') {
+                throw new AppError(
+                    409,
+                    'BOOKING_ALREADY_CANCELLED',
+                    'Booking has already been cancelled'
+                );
+            }
+
+            const event =
+                this.eventRepository.findByIdIncludingDeleted(
+                    booking.eventId
+                );
+
+            if (!event) {
+                throw new AppError(
+                    500,
+                    'BOOKING_EVENT_MISSING',
+                    'The event associated with this booking was not found'
+                );
+            }
+
+            const now = this.clock();
+
+            if (
+                new Date(event.eventDateTime).getTime()
+                <= now.getTime()
+            ) {
+                throw new AppError(
+                    409,
+                    'EVENT_ALREADY_STARTED',
+                    'Cannot cancel a booking after the event has started'
+                );
+            }
+
+            const cancelled =
+                this.bookingRepository.cancel(bookingId);
+
+            if (!cancelled) {
+                throw new AppError(
+                    409,
+                    'BOOKING_ALREADY_CANCELLED',
+                    'Booking has already been cancelled'
+                );
+            }
+
+            const restored =
+                this.eventRepository.restoreSeatsForCancellation(
+                    booking.eventId,
+                    booking.tickets
+                );
+
+            if (!restored) {
+                throw new AppError(
+                    409,
+                    'SEAT_RESTORATION_FAILED',
+                    'Unable to restore seats for this booking'
+                );
+            }
+
+            return {
+                ...booking,
+                status: 'cancelled',
+            };
+        });
     }
 }
