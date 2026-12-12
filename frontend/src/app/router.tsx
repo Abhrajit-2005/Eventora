@@ -4,7 +4,6 @@ import {
 } from 'react-router-dom';
 
 import {
-    Compass,
     TicketCheck,
     LayoutDashboard,
     CalendarDays,
@@ -23,6 +22,10 @@ import { AdminLayout } from '../features/admin/components/AdminLayout';
 import { PlaceholderPage } from '../pages/PlaceholderPage';
 import { UnauthorizedPage } from '../pages/UnauthorizedPage';
 import { NotFoundPage } from '../pages/NotFound';
+
+import {
+    EventsPage,
+} from '../features/events/pages/EventsPage';
 
 export function AppRouter() {
     return (
@@ -62,13 +65,7 @@ export function AppRouter() {
 
                     <Route
                         index
-                        element={
-                            <PlaceholderPage
-                                title="Explore Events"
-                                description="Discover your next unforgettable experience."
-                                icon={Compass}
-                            />
-                        }
+                        element={<EventsPage />}
                     />
 
                     <Route
