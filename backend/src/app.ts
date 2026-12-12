@@ -18,6 +18,12 @@ export function createApp(
     app.use(cors());
     app.use(express.json());
 
+    app.get('/api/health', (_req, res) => {
+        res.status(200).json({
+            status: 'ok',
+        });
+    });
+
     if (authRouter) {
         app.use('/api/auth', authRouter);
     }
