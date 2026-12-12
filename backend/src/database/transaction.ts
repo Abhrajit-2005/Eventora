@@ -29,7 +29,14 @@ export function withTransaction<T>(
 
         return result;
     } catch (error) {
-        database.exec('ROLLBACK');
+        try {
+            database.exec('ROLLBACK');
+        } catch (rollbackError) {
+            console.error(
+                'SQLite transaction rollback failed:',
+                rollbackError
+            );
+        }
 
         throw error;
     }
