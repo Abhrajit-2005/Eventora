@@ -24,6 +24,10 @@ import type {
     TransactionManager,
 } from '../../../src/interfaces/transaction-manager.js';
 
+import type {
+    HistoricalEventRepository,
+} from '../../../src/interfaces/historical-event.repository.js';
+
 describe('BookingService - booking creation', () => {
     const now = '2030-01-01T10:00:00.000Z';
 
@@ -44,13 +48,32 @@ describe('BookingService - booking creation', () => {
     };
 
     const eventRepository = {
-        findById: vi.fn<EventRepository['findById']>(),
+        findById:
+            vi.fn<EventRepository['findById']>(),
+
         decreaseAvailableSeats:
             vi.fn<EventRepository['decreaseAvailableSeats']>(),
+
+        findByIdIncludingDeleted:
+            vi.fn<
+                HistoricalEventRepository['findByIdIncludingDeleted']
+            >(),
+
+        restoreSeatsForCancellation:
+            vi.fn<
+                HistoricalEventRepository['restoreSeatsForCancellation']
+            >(),
     };
 
     const bookingRepository = {
-        create: vi.fn<BookingRepository['create']>(),
+        create:
+            vi.fn<BookingRepository['create']>(),
+
+        findById:
+            vi.fn<BookingRepository['findById']>(),
+
+        cancel:
+            vi.fn<BookingRepository['cancel']>(),
     };
 
     const transactionRun = vi.fn();

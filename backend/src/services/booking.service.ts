@@ -16,16 +16,20 @@ import type {
 
 import { AppError } from '../errors/app.error.js';
 
+import type {
+    HistoricalEventRepository,
+} from '../interfaces/historical-event.repository.js';
+
 export class BookingService {
     constructor(
         private readonly eventRepository: Pick<
             EventRepository,
             'findById' | 'decreaseAvailableSeats'
-        >,
+        > & HistoricalEventRepository,
 
         private readonly bookingRepository: Pick<
             BookingRepository,
-            'create'
+            'create' | 'findById' | 'cancel'
         >,
 
         private readonly transactionManager: TransactionManager,
@@ -116,5 +120,12 @@ export class BookingService {
                 bookedAt: now.toISOString(),
             });
         });
+    }
+
+    cancel(
+        _userId: number,
+        _bookingId: number
+    ): Booking {
+        throw new Error('Not implemented');
     }
 }
