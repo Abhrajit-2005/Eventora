@@ -3,11 +3,6 @@ import {
     Route,
 } from 'react-router-dom';
 
-import {
-    LayoutDashboard,
-    CalendarDays,
-} from 'lucide-react';
-
 import { ProtectedRoute } from '../routes/ProtectedRoute';
 import { AdminRoute } from '../routes/AdminRoute';
 import { PublicOnlyRoute } from '../routes/PublicOnlyRoute';
@@ -18,7 +13,6 @@ import { AuthPage } from '../features/auth/pages/AuthPage';
 
 import { AdminLayout } from '../features/admin/components/AdminLayout';
 
-import { PlaceholderPage } from '../pages/PlaceholderPage';
 import { UnauthorizedPage } from '../pages/UnauthorizedPage';
 import { NotFoundPage } from '../pages/NotFound';
 
@@ -29,6 +23,14 @@ import {
 import {
     MyBookingsPage,
 } from '../features/bookings/pages/MyBookingsPage';
+
+import {
+    AdminDashboardPage,
+} from '../features/admin/pages/AdminDashboardPage';
+
+import {
+    ManageEventsPage,
+} from '../features/admin/pages/ManageEventsPage';
 
 export function AppRouter() {
     return (
@@ -92,30 +94,17 @@ export function AppRouter() {
 
                             <Route
                                 index
-                                element={
-                                    <PlaceholderPage
-                                        title="Admin Dashboard"
-                                        description="Manage events and monitor ticket inventory."
-                                        icon={LayoutDashboard}
-                                    />
-                                }
+                                element={<AdminDashboardPage />}
                             />
 
                             <Route
                                 path="events"
-                                element={
-                                    <PlaceholderPage
-                                        title="Manage Events"
-                                        description="Create, update and manage event inventory."
-                                        icon={CalendarDays}
-                                    />
-                                }
+                                element={<ManageEventsPage />}
                             />
 
                         </Route>
 
                     </Route>
-
                 </Route>
 
             </Route>
