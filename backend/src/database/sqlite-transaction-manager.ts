@@ -4,12 +4,19 @@ import type {
     TransactionManager,
 } from '../interfaces/transaction-manager.js';
 
+import { withTransaction } from './transaction.js';
+
 export class SqliteTransactionManager
     implements TransactionManager {
 
-    constructor(_database: DatabaseSync) { }
+    constructor(
+        private readonly database: DatabaseSync
+    ) { }
 
-    run<T>(_operation: () => T): T {
-        throw new Error('Not implemented');
+    run<T>(operation: () => T): T {
+        return withTransaction(
+            this.database,
+            operation
+        );
     }
 }
