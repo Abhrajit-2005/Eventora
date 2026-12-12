@@ -4,7 +4,6 @@ import {
 } from 'react-router-dom';
 
 import {
-    TicketCheck,
     LayoutDashboard,
     CalendarDays,
 } from 'lucide-react';
@@ -26,6 +25,10 @@ import { NotFoundPage } from '../pages/NotFound';
 import {
     EventsPage,
 } from '../features/events/pages/EventsPage';
+
+import {
+    MyBookingsPage,
+} from '../features/bookings/pages/MyBookingsPage';
 
 export function AppRouter() {
     return (
@@ -70,13 +73,7 @@ export function AppRouter() {
 
                     <Route
                         path="bookings"
-                        element={
-                            <PlaceholderPage
-                                title="My Bookings"
-                                description="View and manage your event tickets."
-                                icon={TicketCheck}
-                            />
-                        }
+                        element={<MyBookingsPage />}
                     />
 
                     <Route
