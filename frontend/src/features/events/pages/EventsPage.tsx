@@ -36,6 +36,30 @@ import {
     ErrorState,
 } from '../../../components/ui/ErrorState';
 
+import { Link } from 'react-router-dom';
+
+import { CircleCheck, X } from 'lucide-react';
+
+import {
+    BookingDialog,
+} from '../../bookings/components/BookingDialog';
+
+import type {
+    Event,
+} from '../../../types/event';
+
+import type {
+    Booking,
+} from '../../../types/booking';
+
+import {
+    canBookEvent,
+} from '../../../utils/booking';
+
+import {
+    formatCurrency,
+} from '../../../utils/currency';
+
 export function EventsPage() {
     const {
         events,
@@ -55,7 +79,28 @@ export function EventsPage() {
     const [filterError, setFilterError] =
         useState<string | null>(null);
 
+    const [selectedEvent, setSelectedEvent] =
+        useState<Event | null>(null);
+
+    const [bookingSuccess, setBookingSuccess] =
+        useState<Booking | null>(null);
+
     const [now, setNow] = useState(Date.now);
+
+    const latestSelectedEvent = selectedEvent
+        ? events.find(
+            (event) => event.id === selectedEvent.id,
+        )
+        : undefined;
+
+    const eventMissing =
+        selectedEvent !== null &&
+        !isLoading &&
+        !error &&
+        !latestSelectedEvent;
+
+    const bookingEvent =
+        latestSelectedEvent ?? selectedEvent;
 
     useEffect(() => {
         const timer = window.setInterval(() => {
@@ -101,10 +146,107 @@ export function EventsPage() {
         applyFilters({});
     }
 
+    function handleBook(event: Event) {
+        if (!canBookEvent(event, Date.now())) {
+            refresh();
+            return;
+        }
+
+        setBookingSuccess(null);
+        setSelectedEvent(event);
+    }
+
+    function handleCloseBooking() {
+        setSelectedEvent(null);
+    }
+
+    function handleBookingSuccess(booking: Booking) {
+        setBookingSuccess(booking);
+        setSelectedEvent(null);
+
+        refresh();
+    }
+
     return (
         <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
 
             <EventHero />
+            {bookingSuccess && (
+                <div
+                    role="status"
+                    className="mt-6 rounded-2xl border border-emerald-200 bg-emerald-50 p-5"
+                >
+
+                    <div className="flex items-start gap-4">
+
+                        <div className="rounded-xl bg-emerald-100 p-3 text-emerald-700">
+
+                            <CircleCheck
+                                size={25}
+                                aria-hidden="true"
+                            />
+
+                        </div>
+
+                        <div className="min-w-0 flex-1">
+
+                            <h2 className="font-bold text-emerald-800">
+                                Booking confirmed!
+                            </h2>
+
+                            <p className="mt-2 text-sm leading-relaxed text-emerald-700">
+
+                                You have successfully booked{' '}
+
+                                <strong>
+                                    {bookingSuccess.tickets}{' '}
+                                    {bookingSuccess.tickets === 1
+                                        ? 'ticket'
+                                        : 'tickets'}
+                                </strong>
+
+                                .
+
+                            </p>
+
+                            <p className="mt-2 text-sm text-emerald-700">
+                                Booking ID: #{bookingSuccess.id}
+                            </p>
+
+                            <p className="mt-1 text-sm text-emerald-700">
+
+                                Total booking amount:{' '}
+
+                                <strong>
+                                    {formatCurrency(
+                                        bookingSuccess.totalPricePaise,
+                                    )}
+                                </strong>
+
+                            </p>
+
+                            <Link
+                                to="/bookings"
+                                className="mt-4 inline-flex text-sm font-semibold text-emerald-800 underline underline-offset-4"
+                            >
+                                View My Bookings
+                            </Link>
+
+                        </div>
+
+                        <button
+                            type="button"
+                            onClick={() => setBookingSuccess(null)}
+                            aria-label="Dismiss confirmation"
+                            className="rounded-lg p-2 text-emerald-700 hover:bg-emerald-100"
+                        >
+                            <X size={19} aria-hidden="true" />
+                        </button>
+
+                    </div>
+
+                </div>
+            )}
 
             <section
                 id="upcoming-events"
@@ -281,6 +423,7 @@ export function EventsPage() {
                                     key={event.id}
                                     event={event}
                                     now={now}
+                                    onBook={handleBook}
                                 />
                             ))}
 
@@ -291,6 +434,19 @@ export function EventsPage() {
                 </div>
 
             </section>
+            {bookingEvent && (
+                <BookingDialog
+                    key={bookingEvent.id}
+                    event={bookingEvent}
+                    now={now}
+                    isRefreshing={isLoading}
+                    inventoryError={error}
+                    eventMissing={eventMissing}
+                    onClose={handleCloseBooking}
+                    onSuccess={handleBookingSuccess}
+                    onRefresh={refresh}
+                />
+            )}
 
         </div>
     );
